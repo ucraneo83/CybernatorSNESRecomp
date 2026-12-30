@@ -33,6 +33,11 @@ PLEASE CHECK FIRST
 4. MENU, God mode on, and back to the game.
 5. Go to the home screen and come back.
 
-All code this project adds was built with Claude, from Anthropic, under the maintainer's supervision. It builds on
-snesrecomp and recomp-ui; the settings menu grew out of Soul Blazer's by NineKain. PolyForm Noncommercial 1.0.0. The
-licences are inside the APK. The game belongs to its owners.
+CREDITS AND LICENCES
+What this project adds was built with Claude, from Anthropic, under the maintainer's supervision: PolyForm Noncommercial
+1.0.0. It builds on the work of others, under their own licences:
+- snesrecomp (runs the game): PolyForm Noncommercial 1.0.0, with parts under MIT
+- recomp-ui (start window, flash filter): MIT
+- the settings menu, from Quintet Enhanced Recomp, grown out of Soul Blazer's by NineKain: PolyForm Noncommercial 1.0.0
+- SDL3: zlib licence
+All licence texts are inside the APK. The game belongs to its owners.

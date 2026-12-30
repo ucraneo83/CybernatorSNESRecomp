@@ -99,16 +99,18 @@ than mis-executing ten frames in.
 
 ## License
 
-This project's own source is under the license in `LICENSE`. The framework
-carries its own terms — see `snesrecomp/LICENSE` and
-`snesrecomp/THIRD_PARTY_ATTRIBUTION.md`. Neither covers the game data, which
+This project's own source is under the license in `LICENSE` (PolyForm
+Noncommercial 1.0.0). The framework carries its own terms — see
+`snesrecomp/LICENSE`, `snesrecomp/THIRD_PARTY_ATTRIBUTION.md` and, for the start
+window (MIT), `recomp-ui/LICENSE`. None of them covers the game data, which
 is not distributed here.
 
 ## Credits
 
 - [snesrecomp](https://github.com/RetroPortingToolKit/snesrecomp) and
   [recomp-ui](https://github.com/RetroPortingToolKit/recomp-ui) by their authors: the recompiler, the SNES runtime, the start
-  window with its flash filter, and this project's template. They keep their own terms.
+  window with its flash filter, and this project's template. snesrecomp is under PolyForm Noncommercial 1.0.0, with parts
+  under MIT; recomp-ui is under MIT.
 - The settings menu (`src/quintet_menu.*`), its hooks in `patches/snesrecomp-host.patch`, the flicker detector
   (`src/flash_flicker.h`), the safe writing of settings (`patches/*-safe-files.patch`), `patches/glibc_compat.h` and the way the
   Android app finds the ROM in zip files come from the Quintet Enhanced Recomp project. The menu grew out of Soul Blazer's

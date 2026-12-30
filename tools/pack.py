@@ -126,13 +126,14 @@ NOT CHECKED YET
   everything after the start of Stage 1.
 
 CREDITS AND LICENCE
-  Built on snesrecomp and recomp-ui by their authors; SDL3 by its authors. The
-  settings menu, the flicker detector and the library fix for the Steam Deck
+  Built on the work of others, under their own licences: snesrecomp (PolyForm
+  Noncommercial 1.0.0, with parts under MIT), recomp-ui (MIT) and SDL3 (zlib
+  licence). The settings menu, the flicker detector and the library fix for the Steam Deck
   come from the Quintet Enhanced Recomp project; the menu grew out of Soul
   Blazer's by NineKain (PolyForm Noncommercial 1.0.0). Parts of the setup come
   from U.N. Squadron Recomp. See the "licenses" folder.
   What this project adds was built with Claude, from Anthropic, under the
-  maintainer's supervision. Licence: PolyForm Noncommercial 1.0.0.
+  maintainer's supervision, and is under PolyForm Noncommercial 1.0.0.
   Cybernator belongs to its rights holders. No claim is made over the game.
 """
 TESTING = f"""# Cybernator, build {BUILD}: what to try
