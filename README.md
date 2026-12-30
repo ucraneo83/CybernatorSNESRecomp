@@ -9,6 +9,10 @@ The SNES mech action game, known in Japan as Assault Suits Valken, as a program 
 > this project, in the repository or in any release. C code made from the ROM is
 > only ever generated on your own computer and is never committed.
 
+## AI disclosure
+
+What this project adds was written with Claude, an AI model from Anthropic, under the maintainer's supervision.
+
 ## Status
 
 **In development, estimated at about 35 % (30 Dec 2026). No public release yet.** Checked by script, without a window:
