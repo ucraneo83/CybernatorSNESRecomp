@@ -1,0 +1,35 @@
+plugins { id 'com.android.application' }
+
+// scripts/build_android.sh compiles libmain.so with the NDK and hands over, all outside the repository:
+//   STAGE/java    SDL3's own Java files, from the same SDL source as the library
+//   STAGE/jni     arm64-v8a/libmain.so
+//   STAGE/assets  the start window's files and the licences
+def stage = System.getenv('STAGE')
+
+android {
+    namespace 'recomp.host'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'recomp.cybernator'
+        minSdk 24
+        targetSdk 34
+        versionCode Integer.parseInt(System.getenv('BUILD_NUMBER') ?: '1')
+        versionName 'build ' + (System.getenv('BUILD_NUMBER') ?: '1')
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+    sourceSets.main {
+        java.srcDirs += "$stage/java"
+        jniLibs.srcDirs = ["$stage/jni"]
+        assets.srcDirs = ["$stage/assets"]
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.debug     // the build script signs it again with the real key
+        }
+    }
+    lint { abortOnError false; checkReleaseBuilds false }
+}

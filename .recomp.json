@@ -1,0 +1,13 @@
+{
+  "$schema": "https://recomp.fyi/schema/v1.json",
+  "game": "Cybernator",
+  "system": "SNES",
+  "type": "recomp",
+  "toolchain": "snesrecomp",
+  "status": "exploring",
+  "project": "CybernatorSNESRecomp",
+  "original": {
+    "region": "USA",
+    "sha1": "f629deea9d7cf6903ba8a4b81da96624c0b056ab"
+  }
+}

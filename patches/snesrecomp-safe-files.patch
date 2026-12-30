@@ -1,0 +1,98 @@
+diff --git a/runner/src/keybinds.c b/runner/src/keybinds.c
+index 01dcb2c9..751b6c59 100644
+--- a/runner/src/keybinds.c
++++ b/runner/src/keybinds.c
+@@ -11,6 +11,7 @@
+ #include <stdlib.h>
+ #include <ctype.h>
+ #include <stddef.h>
++#include "safe_file.h"
+ 
+ /* ── Defaults ─────────────────────────────────────────────────────────────── */
+ /*
+@@ -201,7 +202,8 @@ static void write_player_section(FILE *f, const char *section, const PlayerBinds
+ }
+ 
+ static void write_defaults(const char *path) {
+-    FILE *f = fopen(path, "w");
++    char tmp[1100];
++    FILE *f = SafeOpen(tmp, sizeof tmp, path, "w");
+     if (!f) return;
+     fprintf(f,
+         "# SNES Controller Keybinds\n"
+@@ -223,7 +225,7 @@ static void write_defaults(const char *path) {
+         snprintf(section, sizeof(section), "player%d", i + 3);
+         write_player_section(f, section, &s_binds.extra[i]);
+     }
+-    fclose(f);
++    if (!SafeClose(f, tmp, path)) return;
+     printf("[Keybinds] Wrote %s\n", path);
+ }
+ 
+diff --git a/runner/src/launcher_cache.c b/runner/src/launcher_cache.c
+index 0802753c..509281fa 100644
+--- a/runner/src/launcher_cache.c
++++ b/runner/src/launcher_cache.c
+@@ -1,6 +1,7 @@
+ #include "launcher_cache.h"
+ 
+ #include "host_paths.h"
++#include "safe_file.h"
+ 
+ #include <stdio.h>
+ #include <string.h>
+@@ -43,9 +44,9 @@ int snesrecomp_rom_cache_write(const char *rom_path) {
+ 
+     char cfg_path[512];
+     if (!rom_cache_path(cfg_path, sizeof(cfg_path))) return 0;
+-    FILE *f = fopen(cfg_path, "w");
++    char tmp[600];
++    FILE *f = SafeOpen(tmp, sizeof tmp, cfg_path, "w");
+     if (!f) return 0;
+-    int ok = fprintf(f, "%s\n", rom_path) >= 0;
+-    if (fclose(f) != 0) ok = 0;
+-    return ok;
++    fprintf(f, "%s\n", rom_path);
++    return SafeClose(f, tmp, cfg_path);
+ }
+diff --git a/runner/src/safe_file.h b/runner/src/safe_file.h
+new file mode 100644
+index 00000000..adf6b89c
+--- /dev/null
++++ b/runner/src/safe_file.h
+@@ -0,0 +1,35 @@
++/* From Quintet Enhanced Recomp (PolyForm Noncommercial 1.0.0). Settings are written beside the old file and take its place only when complete, so a full disk leaves the
++ * old settings as they were:  char tmp[N]; FILE *f = SafeOpen(tmp, sizeof tmp, path, "wb"); ... SafeClose(f, tmp, path); */
++#ifndef QUINTET_SAFE_FILE_H
++#define QUINTET_SAFE_FILE_H
++#include <stdio.h>
++#ifdef _WIN32
++#include <io.h>
++#ifdef __cplusplus
++extern "C"
++#endif
++__declspec(dllimport) int __stdcall MoveFileExA(const char *from, const char *to, unsigned long flags);
++#endif
++
++static inline FILE *SafeOpen(char *tmp, size_t cap, const char *path, const char *mode) {
++  if (!path || !path[0]) return NULL;
++  const int n = snprintf(tmp, cap, "%s.new", path);
++  return n > 0 && (size_t)n < cap ? fopen(tmp, mode) : NULL;
++}
++
++/* 1: the new file is in place; 0: something could not be written, the old file is untouched. */
++static inline int SafeClose(FILE *f, const char *tmp, const char *path) {
++  int ok = !ferror(f) && fflush(f) == 0;
++  ok = fclose(f) == 0 && ok;
++#ifdef _WIN32
++  ok = ok && MoveFileExA(tmp, path, 1 /* replace */ | 8 /* write through */);
++#else
++  ok = ok && rename(tmp, path) == 0;
++#endif
++  if (!ok) {
++    remove(tmp);
++    fprintf(stderr, "Unable to write %s; the old file was kept\n", path);
++  }
++  return ok;
++}
++#endif

@@ -1,0 +1,39 @@
+format_version = 1
+id = "cybernator.accessibility"
+version = "1.0.0"
+name = "Accessibility"
+author = "Cybernator Recomp"
+description = "Options for comfort and safety. All are off until you turn them on."
+license = "PolyForm-Noncommercial-1.0.0"
+resolver = "declarative"
+save_compatibility = "shared"
+
+[[target]]
+game_id = "cybernator-usa"
+rom_sha256 = "ad31b94ce928ecff605e2b89082154671691509e95d38370ed381437f2c36698"
+
+[[feature]]
+id = "reduced-flashing"
+name = "Reduced flashing"
+description = "Softens sudden full-screen flashes. It lowers the risk, but it is no guarantee for people with photosensitive epilepsy, and small flashes stay."
+group = "Accessibility"
+default_enabled = false
+
+[[option]]
+feature = "reduced-flashing"
+id = "strength"
+label = "Strength"
+type = "choice"
+default = "standard"
+
+[[option.choice]]
+value = "standard"
+label = "Standard"
+
+[[option.choice]]
+value = "maximum"
+label = "Maximum"
+
+[[plugin]]
+feature = "reduced-flashing"
+id = "cybernator.reduced-flashing"

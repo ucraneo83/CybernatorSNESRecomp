@@ -1,0 +1,209 @@
+diff --git a/src/common/kb_profiles.c b/src/common/kb_profiles.c
+index a9da006..2e86138 100644
+--- a/src/common/kb_profiles.c
++++ b/src/common/kb_profiles.c
+@@ -7,6 +7,7 @@
+ #include "kb_profiles.h"
+ #include "mouse_bindings.h"
+ #include "launcher_sdlcompat.h"   // SDL scancode names (SDL 2 or 3)
++#include "safe_file.h"
+ 
+ #include <ctype.h>
+ #include <stdint.h>
+@@ -431,7 +432,8 @@ static char* kbp_trim(char* s) {
+ static int kbp_generic_save(const RuiKbAdapter* a, const char* path, int player,
+                             const char* dst) {
+     int keys[KBP_KEYS];
+-    FILE* f = fopen(dst, "w");
++    char tmp[1100];
++    FILE* f = SafeOpen(tmp, sizeof tmp, dst, "w");
+     if (!f) return 0;
+     kbp_read_keys(a, path, player, keys);
+     fprintf(f,
+@@ -447,8 +449,7 @@ static int kbp_generic_save(const RuiKbAdapter* a, const char* path, int player,
+         else
+             fprintf(f, "%-9s = %s\n", a->button_ids[b], kbp_name_of(a, keys[b * a->slots]));
+     }
+-    const int failed = ferror(f);
+-    return fclose(f) == 0 && !failed;
++    return SafeClose(f, tmp, dst);
+ }
+ 
+ /* Reads the player's section of `src` (else [player1]) into `keys`, where a
+diff --git a/src/common/keybinds.c b/src/common/keybinds.c
+index 5b8bb8d..2b4cb95 100644
+--- a/src/common/keybinds.c
++++ b/src/common/keybinds.c
+@@ -12,6 +12,7 @@
+ #include <stdlib.h>
+ #include <ctype.h>
+ #include <stddef.h>
++#include "safe_file.h"
+ #ifdef _WIN32
+ #include <wchar.h>
+ #endif
+@@ -217,8 +218,24 @@ static void write_player_section(FILE *f, const char *section, const PlayerBinds
+     fprintf(f, "\n");
+ }
+ 
++/* The finished file takes the place of the old one. Host and SDL paths are UTF-8, which only SDL renames on Windows. */
++static int put_in_place(FILE *f, const char *tmp, const char *path) {
++#if SDL_VERSION_ATLEAST(3, 0, 0)
++    if (s_ini_path_utf8) {
++        int ok = !ferror(f) && fflush(f) == 0;
++        ok = fclose(f) == 0 && ok;
++        ok = ok && SDL_RenamePath(tmp, path);
++        if (!ok) { SDL_RemovePath(tmp); fprintf(stderr, "Unable to write %s; the old file was kept\n", path); }
++        return ok;
++    }
++#endif
++    return SafeClose(f, tmp, path);
++}
++
+ static void write_defaults(const char *path) {
+-    FILE *f = open_ini_file(path, "w");
++    char tmp[1100];
++    if (snprintf(tmp, sizeof tmp, "%s.new", path) >= (int)sizeof tmp) return;
++    FILE *f = open_ini_file(tmp, "w");
+     if (!f) return;
+     fprintf(f,
+         "# Controller Keybinds\n"
+@@ -243,7 +260,7 @@ static void write_defaults(const char *path) {
+         snprintf(section, sizeof(section), "player%d", i + 3);
+         write_player_section(f, section, &s_binds.extra[i]);
+     }
+-    fclose(f);
++    if (!put_in_place(f, tmp, path)) return;
+     printf("[Keybinds] Wrote %s\n", path);
+ }
+ 
+diff --git a/src/common/launcher_ini.inc b/src/common/launcher_ini.inc
+index 7d2ff69..f6af7db 100644
+--- a/src/common/launcher_ini.inc
++++ b/src/common/launcher_ini.inc
+@@ -1,6 +1,7 @@
+ /* Included by launcher_binds.c so consumers with explicit source manifests
+  * get persistence fixes through a pin bump, without adding a translation unit.
+  * The settings regression includes this same implementation without SDL binds. */
++#include "safe_file.h"
+ #include "launcher_ini.h"
+ 
+ #include <ctype.h>
+@@ -122,8 +123,9 @@ void launcher_ini_kv_write(const char* path, const char* section,
+         }
+     }
+ 
+-    FILE* f = fopen(path, "wb");
+-    if (f) { for (int i = 0; i < n; ++i) { fputs(lines[i], f); fputc('\n', f); } fclose(f); }
++    char tmp[1100];
++    FILE* f = SafeOpen(tmp, sizeof tmp, path, "wb");
++    if (f) { for (int i = 0; i < n; ++i) { fputs(lines[i], f); fputc('\n', f); } SafeClose(f, tmp, path); }
+     for (int i = 0; i < n; ++i) free(lines[i]);
+     free(lines); free(text);
+ }
+diff --git a/src/common/launcher_model.c b/src/common/launcher_model.c
+index 7fe5866..859f0c6 100644
+--- a/src/common/launcher_model.c
++++ b/src/common/launcher_model.c
+@@ -13,6 +13,7 @@
+ #  endif
+ #endif
+ 
++#include "safe_file.h"
+ #include "launcher_rom_body.h"
+ // launcher_model.c — implementation of the game-agnostic launcher view-model.
+ //
+@@ -3917,17 +3918,14 @@ static void lm_write_sidecar_in_dir(const char* dir, const char* name,
+         remove(path);
+         return;
+     }
+-    FILE* f = fopen(path, "w");
++    char tmp[sizeof(path) + 8];
++    FILE* f = SafeOpen(tmp, sizeof tmp, path, "w");
+     if (!f) {
+         fprintf(stderr,"[launcher] Could not save %s: %s\n",path,strerror(errno));
+         return;
+     }
+-    int failed = fprintf(f, "%s\n", value) < 0;
+-    int write_error = failed ? errno : 0;
+-    if (fclose(f) != 0) { failed = 1; write_error = errno; }
+-    if (failed)
+-        fprintf(stderr,"[launcher] Could not finish saving %s: %s\n",path,
+-            write_error ? strerror(write_error) : "write failed");
++    fprintf(f, "%s\n", value);
++    SafeClose(f, tmp, path);
+ }
+ 
+ /* Dashboard-only cartridge hosts do not run finish_setup(), the wizard's
+diff --git a/src/common/pad_binds.c b/src/common/pad_binds.c
+index 4079eaf..6f4e981 100644
+--- a/src/common/pad_binds.c
++++ b/src/common/pad_binds.c
+@@ -8,6 +8,7 @@
+ 
+ #include "pad_binds.h"
+ #include "launcher_sdlcompat.h"
++#include "safe_file.h"
+ 
+ #include <ctype.h>
+ #include <stdio.h>
+@@ -334,7 +335,8 @@ static void write_ini(PadStore* st, const char* path) {
+         }
+     }
+ 
+-    FILE* f = fopen(path, "w");
++    char tmp[1100];
++    FILE* f = SafeOpen(tmp, sizeof tmp, path, "w");
+     if (!f) {
+         free(preserved);
+         return;
+@@ -379,7 +381,7 @@ static void write_ini(PadStore* st, const char* path) {
+         }
+         fputc('\n', f);
+     }
+-    fclose(f);
++    SafeClose(f, tmp, path);
+ }
+ 
+ /* An existing file that predates one of the spec's key groups is rewritten so
+diff --git a/src/common/safe_file.h b/src/common/safe_file.h
+new file mode 100644
+index 0000000..adf6b89
+--- /dev/null
++++ b/src/common/safe_file.h
+@@ -0,0 +1,35 @@
++/* From Quintet Enhanced Recomp (PolyForm Noncommercial 1.0.0). Settings are written beside the old file and take its place only when complete, so a full disk leaves the
++ * old settings as they were:  char tmp[N]; FILE *f = SafeOpen(tmp, sizeof tmp, path, "wb"); ... SafeClose(f, tmp, path); */
++#ifndef QUINTET_SAFE_FILE_H
++#define QUINTET_SAFE_FILE_H
++#include <stdio.h>
++#ifdef _WIN32
++#include <io.h>
++#ifdef __cplusplus
++extern "C"
++#endif
++__declspec(dllimport) int __stdcall MoveFileExA(const char *from, const char *to, unsigned long flags);
++#endif
++
++static inline FILE *SafeOpen(char *tmp, size_t cap, const char *path, const char *mode) {
++  if (!path || !path[0]) return NULL;
++  const int n = snprintf(tmp, cap, "%s.new", path);
++  return n > 0 && (size_t)n < cap ? fopen(tmp, mode) : NULL;
++}
++
++/* 1: the new file is in place; 0: something could not be written, the old file is untouched. */
++static inline int SafeClose(FILE *f, const char *tmp, const char *path) {
++  int ok = !ferror(f) && fflush(f) == 0;
++  ok = fclose(f) == 0 && ok;
++#ifdef _WIN32
++  ok = ok && MoveFileExA(tmp, path, 1 /* replace */ | 8 /* write through */);
++#else
++  ok = ok && rename(tmp, path) == 0;
++#endif
++  if (!ok) {
++    remove(tmp);
++    fprintf(stderr, "Unable to write %s; the old file was kept\n", path);
++  }
++  return ok;
++}
++#endif

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Cybernator</string>
+    <!-- the same as in rom_identity.txt; build_android.sh compares them -->
+    <string name="rom_name">Cybernator (USA).sfc</string>
+    <string name="rom_crc">4DFA05B3</string>
+    <style name="Game" parent="android:Theme.NoTitleBar.Fullscreen">
+        <item name="android:windowBackground">@android:color/black</item>
+    </style>
+</resources>
