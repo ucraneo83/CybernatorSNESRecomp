@@ -35,6 +35,9 @@
 #include "game_rtl.h"
 
 #include "beam_frame_driver.h"
+#include "common_rtl.h"
+#include "snes/ppu.h"
+#include "widescreen_view.h"
 
 void GameRunOneFrame(void)
 {
@@ -43,6 +46,7 @@ void GameRunOneFrame(void)
 
 void GameDrawPpuFrame(void)
 {
+    Widescreen_BeforeDraw();
     snes_beam_frame_driver_draw_ppu_frame();
 }
 
@@ -55,6 +59,19 @@ void GameSessionReset(void)
     snes_beam_frame_driver_reset();
 }
 
+/* After a state is loaded, the engine still holds the picture settings of the field it was recording before. The first
+ * picture would put them over the loaded ones, and what the game sets only when a scene starts stayed wrong until the
+ * next one. So that record starts afresh. Not when the engine only steps back within a field that is still to be drawn.
+ * Found and solved by the Demon's Crest project. */
+static void GameStateLoaded(uint32_t version)
+{
+    if (!RtlIsRollbackLoad()) {
+        ppu_rasterReset();
+        Widescreen_Forget();
+    }
+    snes_beam_frame_driver_state_loaded(version);
+}
+
 const RtlGameInfo kGameInfo = {
     .title = "cybernator",
     .initialize = NULL,
@@ -65,7 +82,7 @@ const RtlGameInfo kGameInfo = {
     .hardware_reset = &GameSessionReset,
     .state_save_extra = &snes_beam_frame_driver_state_save,
     .state_load_extra = &snes_beam_frame_driver_state_load,
-    .on_state_loaded = &snes_beam_frame_driver_state_loaded,
+    .on_state_loaded = &GameStateLoaded,
     .snapshot_guard_identity = &snes_beam_frame_driver_state_identity,
     .snapshot_preflight = &snes_beam_frame_driver_state_preflight,
 };

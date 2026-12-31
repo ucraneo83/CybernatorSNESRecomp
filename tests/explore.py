@@ -121,6 +121,8 @@ def strongest():
 
 class Fight:
     """Along one line of play: how many bosses (or phases) are beaten, and which object is the boss now, with its health."""
+    left, place = False, None       # the last boss is out of sight and more than a screen behind; where the mech last saw it
+
     def __init__(self):
         self.beaten = self.health = self.most = self.at = self.kind = self.age = self.dealt = self.lap = 0
         self.camera = word(CAMERA_X)
@@ -129,11 +131,16 @@ class Fight:
         self.age += frames                              # since the first boss came: some get away in the end
         moved, self.camera = word(CAMERA_X) - self.camera, word(CAMERA_X)
         self.lap += (moved < -LAP // 2) - (moved > LAP // 2)    # a stage that scrolls by itself comes round again
+        x, y = where()
+        x += self.lap * LAP
+        beaten = self.beaten
         if self.health:
+            self.place = x, y
             h = word(self.at + HEALTH)
             if word(self.at + 2) == OBJECT and word(self.at + 4) == self.kind and 0 < h < SCENERY:
                 if h > self.health + BOSS:              # the next phase: full again
                     self.beaten += 1
+                    self.left = False
                     self.dealt += self.health
                 else:
                     self.dealt += self.health - h
@@ -141,6 +148,10 @@ class Fight:
                 return
             self.beaten += self.health * 4 < self.most  # gone: beaten, or only out of sight
             self.health = 0
+        if self.beaten > beaten:
+            self.left = False
+        elif self.place and max(abs(x - self.place[0]), abs(y - self.place[1])) > 256:
+            self.left = True
         h, at = strongest()
         if h >= BOSS:
             self.health = self.most = h
@@ -151,9 +162,10 @@ class Fight:
     def key(self):
         x, y = where()
         x += self.lap * LAP
+        far = 2 * self.beaten + self.left
         if self.health:                                 # coarser places, finer health
-            return x // (2 * SQUARE_X), y // (2 * SQUARE_Y), self.beaten, 1 + self.health // STEP
-        return x // SQUARE_X, y // SQUARE_Y, self.beaten, 0
+            return x // (2 * SQUARE_X), y // (2 * SQUARE_Y), far, 1 + self.health // STEP
+        return x // SQUARE_X, y // SQUARE_Y, far, 0
 
     def copy(self):
         f = Fight()
@@ -163,7 +175,8 @@ class Fight:
 
 def choose(cells):
     """In a fight mostly the lines that deal damage fastest, otherwise the least tried of the furthest places."""
-    fights = {k: c["fight"].dealt - PACE * c["fight"].age for k, c in cells.items() if k[3]}
+    last = max(k[2] for k in cells)                     # a boss that some line of play is past, is left alone
+    fights = {k: c["fight"].dealt - PACE * c["fight"].age for k, c in cells.items() if k[3] and k[2] == last}
     if fights and rng.random() < 0.9:
         best = max(fights.values())
         keys = list(fights)
@@ -314,7 +327,7 @@ while time.time() - t0 < seconds and not stop:
         if fights:
             f = max(fights, key=lambda f: (f.dealt, -f.age))
             print("      bosses beaten %d; most damage %d in %d frames; best rate %.2f" % (
-                far, f.dealt, f.age, max([f.dealt / f.age for f in fights if f.age > 600], default=0)))
+                far // 2, f.dealt, f.age, max([f.dealt / f.age for f in fights if f.age > 600], default=0)))
         print("%4.0f s, stage %d: %d places, x %d-%d, y %d-%d, %d frames, states %.0f MB, failed %d, scenes %d, messages %d" % (
             time.time() - t0, S["stage"], len(S["cells"]), min(xs) * SQUARE_X, max(xs) * SQUARE_X, min(ys) * SQUARE_Y,
             max(ys) * SQUARE_Y, S["frames"], sum(len(c["state"]) for c in S["cells"].values()) / 1e6,

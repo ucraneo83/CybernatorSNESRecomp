@@ -1,0 +1,82 @@
+diff --git a/src/common/backends/imgui/launcher_imgui.cpp b/src/common/backends/imgui/launcher_imgui.cpp
+--- a/src/common/backends/imgui/launcher_imgui.cpp
++++ b/src/common/backends/imgui/launcher_imgui.cpp
+@@ -2450,36 +2450,48 @@ void hero_boxart_centered(const LauncherTexture& t, float box_h, float avail_w)
+         dl->AddRect(mn, mx, imcol(th.border), px(4.0f), 0, px(1.0f));
+         ImGui::Dummy(ImVec2(iw, ih));
+     } else {
+-        // No box art was supplied for this game — draw a tasteful SNES-cartridge
+-        // placeholder so the GAME card never shows dead space. Game-agnostic: any
+-        // title that declares no boxart.tga gets this instead of an empty slot.
+-        float iw = bh * 0.72f;               // match a box-art portrait aspect
+-        if (iw > avail_w) iw = avail_w;
+-        float ih = bh;
+-        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (avail_w - iw) * 0.5f);  // center
+-        ImVec2 p = ImGui::GetCursorScreenPos();
+-        ImVec2 mn = p, mx = ImVec2(p.x + iw, p.y + ih);
+-        dl->AddRectFilled(mn, mx, imcol(th.panel_hovered), px(6.0f));
+-        dl->AddRect(mn, mx, imcol(th.border), px(6.0f), 0, px(1.0f));
+-
+-        // cartridge body, centered in the slot
+-        float cw = iw * 0.52f, ch = cw * 1.04f;
+-        float cx = (mn.x + mx.x) * 0.5f, cy = (mn.y + mx.y) * 0.5f;
+-        ImVec2 bmn = ImVec2(cx - cw * 0.5f, cy - ch * 0.5f);
+-        ImVec2 bmx = ImVec2(cx + cw * 0.5f, cy + ch * 0.5f);
+-        dl->AddRectFilled(bmn, bmx, imcol(th.accent_dim), cw * 0.10f);
+-        // top ridges
+-        for (int i = 0; i < 3; i++) {
+-            float rx = bmn.x + cw * (0.20f + i * 0.24f);
+-            dl->AddRectFilled(ImVec2(rx, bmn.y - ch * 0.05f),
+-                              ImVec2(rx + cw * 0.12f, bmn.y + ch * 0.10f),
+-                              imcol(th.accent), cw * 0.03f);
+-        }
+-        // recessed label window
+-        dl->AddRectFilled(ImVec2(bmn.x + cw * 0.16f, bmn.y + ch * 0.30f),
+-                          ImVec2(bmx.x - cw * 0.16f, bmx.y - ch * 0.16f),
+-                          imcol(th.panel), cw * 0.04f);
+-        ImGui::Dummy(ImVec2(iw, ih));
++        // No box art was supplied for this game: draw a Super Nintendo cartridge
++        // (drawing by Quintet Enhanced Recomp, PolyForm Noncommercial 1.0.0)
++        // (the American shape: grooved wings, label, recess, two screws) so the
++        // GAME card never shows dead space. The label has the theme's colour.
++        float W = bh * 1.30f;
++        if (W > avail_w * 0.86f) W = avail_w * 0.86f;
++        const float H = W / 1.55f;
++        const float slot = std::min(bh, H * 1.25f);       // no wide gap where the card is narrow
++        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (avail_w - W) * 0.5f);  // center
++        const ImVec2 p = ImGui::GetCursorScreenPos();
++        const float x0 = p.x, y0 = p.y + (slot - H) * 0.5f, line = std::max(1.0f, H * 0.012f);
++        auto at = [&](float x, float y) { return ImVec2(x0 + W * x, y0 + H * y); };
++        auto grey = [](float v) { return imcol(lng_rgba(v, v, v * 1.03f, 1)); };
++        auto box = [&](float l, float t0, float r, float b, ImU32 c, float round) {
++            dl->AddRectFilled(at(l, t0), at(r, b), c, W * round); };
++        // the wings, a little lower than the middle, each with grooves
++        for (int side = 0; side < 2; side++) {
++            const float l = side ? 0.80f : 0.0f, r = side ? 1.0f : 0.20f;
++            box(l, 0.045f, r, 1.0f, grey(0.36f), 0.018f);
++            dl->AddRectFilled(ImVec2(at(l, 0).x + line, at(0, 0.045f).y + line), ImVec2(at(r, 0).x - line, at(0, 1.0f).y - line), grey(0.58f), W * 0.015f);
++            for (int i = 0; i < 5; i++) {
++                const float y = 0.185f + i * 0.135f, a = side ? 0.835f : 0.008f, b = side ? 0.992f : 0.165f;
++                dl->AddRectFilled(at(a, y), ImVec2(at(b, 0).x, at(0, y).y + line * 1.5f), grey(0.36f));
++                dl->AddRectFilled(ImVec2(at(a, 0).x, at(0, y).y + line * 1.5f), ImVec2(at(b, 0).x, at(0, y).y + line * 2.5f), grey(0.70f));
++            }
++            const ImVec2 s = at(side ? 0.915f : 0.085f, 0.90f);
++            dl->AddCircleFilled(s, W * 0.017f, grey(0.36f), 20);
++            dl->AddCircleFilled(s, W * 0.009f, grey(0.20f), 16);
++        }
++        // the middle
++        box(0.165f, 0.0f, 0.835f, 1.0f, grey(0.36f), 0.018f);
++        dl->AddRectFilled(ImVec2(at(0.165f, 0).x + line, y0 + line), ImVec2(at(0.835f, 0).x - line, y0 + H - line), grey(0.68f), W * 0.015f);
++        dl->AddRectFilled(ImVec2(at(0.185f, 0).x, y0 + line), ImVec2(at(0.815f, 0).x, y0 + line * 2.0f), grey(0.80f));
++        // label
++        box(0.215f, 0.075f, 0.785f, 0.555f, grey(0.40f), 0.014f);
++        dl->AddRectFilled(ImVec2(at(0.215f, 0).x + line, at(0, 0.075f).y + line), ImVec2(at(0.785f, 0).x - line, at(0, 0.555f).y - line), imcol(th.accent_dim), W * 0.012f);
++        box(0.245f, 0.425f, 0.755f, 0.505f, imcol(th.accent), 0.006f);
++        // recess below it, darker towards its upper edge
++        box(0.295f, 0.655f, 0.705f, 0.93f, grey(0.40f), 0.008f);
++        box(0.305f, 0.700f, 0.695f, 0.93f, grey(0.60f), 0.004f);
++        box(0.305f, 0.905f, 0.695f, 0.93f, grey(0.76f), 0.004f);
++        ImGui::Dummy(ImVec2(W, slot));
+     }
+ }
+ 

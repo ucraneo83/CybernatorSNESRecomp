@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 
 // scripts/build_android.sh compiles libmain.so with the NDK and hands over, all outside the repository:
 //   STAGE/java    SDL3's own Java files, from the same SDL source as the library
-//   STAGE/jni     arm64-v8a/libmain.so
+//   STAGE/jni     ABI/libmain.so
 //   STAGE/assets  the start window's files and the licences
 def stage = System.getenv('STAGE')
 

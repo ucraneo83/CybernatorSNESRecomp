@@ -20,7 +20,9 @@
 #include "flash_flicker.h"
 #include "recomp_launcher.h"
 #include "quintet_menu.h"
+#include "snes_savestate_menu.h"
 #include "god_mode.h"
+#include "widescreen_view.h"
 
 extern int snes_frame_counter;
 
@@ -38,7 +40,7 @@ static int draw_frame(uint8_t *dst, size_t pitch, const uint8_t *field,
                       int width, int height, double alpha) {
     const size_t row = (size_t)width * 4, bytes = row * (size_t)height;
     (void)alpha;
-    if (!s_guard || !field || width != 256 || height <= 0) return 0;
+    if (!s_guard || !field || width < 256 || height <= 0) return 0;
     if (bytes > s_capacity) {
         uint8_t *grown = (uint8_t *)realloc(s_picture, bytes);
         if (!grown) return 0;
@@ -118,8 +120,8 @@ static void set_strength(void *ud, int maximum) {
 }
 static const char *const kStrength[2] = { "STANDARD", "MAXIMUM" };
 static const QmItem kItems[] = {
-    { .kind = kQm_Toggle, .label = "REDUCED FLASHING", .help = "SOFTENS FULL-SCREEN FLASHES", .get = is_on, .set = set_on },
-    { .kind = kQm_Choice, .label = "STRENGTH", .help = "HOW MUCH THEY ARE SOFTENED", .get = get_strength, .set = set_strength,
+    { .kind = kQm_Toggle, .label = "REDUCED FLASHING", .help = "SOFTENS REPEATED FLASHES", .get = is_on, .set = set_on },
+    { .kind = kQm_Choice, .label = "STRENGTH", .help = "MAXIMUM: SINGLE ONES, FADES", .get = get_strength, .set = set_strength,
       .choices = kStrength, .count = 2 },
 };
 /* Colours for the menu over Cybernator's title (red CYBERNATOR logo on black); the stripes are ours. */
@@ -128,8 +130,15 @@ static const QmPalette kTitleScreen = {
     .line = 0xFF7A7A86u, .dim = 0xFFB0B0BCu, .title = 0xFFF7D038u, .selected = 0xFFF7D038u, .value = 0xFFD69400u,
     .on = 0xFF5FD35Fu, .warn = 0xFFF7D038u, .shadow = 0xFF000000u,
 };
+static int IniKey(const char *key, int value) { return GodMode_IniKey(key, value) || Widescreen_IniKey(key, value); }
+static void IniWrite(FILE *f) {
+    GodMode_IniWrite(f);
+    Widescreen_IniWrite(f);
+}
 const QmGame kMenuGame = { .ini = "menu.ini", .palette = &kTitleScreen, .access_items = kItems, .n_access_items = 2,
-    .items = kGodModeItems, .n_items = kGodModeItemCount, .ini_key = GodMode_IniKey, .ini_write = GodMode_IniWrite };
+    .items = kGodModeItems, .n_items = kGodModeItemCount, .ini_key = IniKey, .ini_write = IniWrite,
+    .shapes = kQmShape_16x10 + 1, .wide_get = Widescreen_Get, .wide_set = Widescreen_Set,
+    .save_slot = snes_savestate_menu_write_slot };
 
 SNES_MOD_CONSTRUCTOR(register_reduced_flashing) {
     (void)snes_mod_register_reset_callback(disable);

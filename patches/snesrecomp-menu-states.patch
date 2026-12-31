@@ -1,0 +1,76 @@
+diff --git a/runner/src/desktop/host_api.h b/runner/src/desktop/host_api.h
+--- a/runner/src/desktop/host_api.h
++++ b/runner/src/desktop/host_api.h
+@@ -116,6 +116,10 @@ void snesrecomp_set_no_sprite_limits(int on);
+ int  snesrecomp_get_no_sprite_limits(void);
+ void snesrecomp_open_savestates(void);
+ void snesrecomp_open_game_menu(void);
++/* For menu_open: the page asked for, 1 = save states, 0 = the first. Forgotten once read. */
++int  snesrecomp_menu_page(void);
++/* From the game's menu: loads this slot when the menu has closed. */
++void snesrecomp_load_slot(int slot);
+ void snesrecomp_reset_game(void);
+ void snesrecomp_window_size(int *w, int *h);
+ int  snesrecomp_vsync_modes(void);
+diff --git a/runner/src/desktop/host_main.c b/runner/src/desktop/host_main.c
+--- a/runner/src/desktop/host_main.c
++++ b/runner/src/desktop/host_main.c
+@@ -2789,7 +2789,19 @@ static void StateMenuPadPoll(void) {
+   g_state_menu_pad_was_held = down;
+ }
+ 
++static int g_menu_page, g_menu_load;   /* the page the game's menu opens with; 1 + the slot it wants loaded */
++
+ static int StateMenuPollOpen(uint32_t human) {
++  if (g_game->menu_has_states && g_game->menu_open) {
++    static uint32_t before;
++    const uint32_t both = SNES_PAD_SELECT | SNES_PAD_R;
++    const bool gesture = (human & both) == both && (before & both) != both;
++    before = human;
++    if (gesture || g_savestate_menu_hotkey || g_state_menu_pad_hotkey) { g_menu_page = 1; g_game_menu_hotkey = 1; }
++    g_savestate_menu_hotkey = 0;
++    g_state_menu_pad_hotkey = false;
++    return 0;
++  }
+   if (g_game->editable_state_menu_controller) {
+     const bool request = g_savestate_menu_hotkey || g_state_menu_pad_hotkey;
+     g_savestate_menu_hotkey = 0;
+@@ -3207,7 +3219,9 @@ static void RunGameMenuLoop(bool *running) {
+   SetOverlayModal(true);
+   g_game_menu_active = true;
+   SetAudioPaused(true);
++  g_menu_load = 0;
+   g_game->menu_open();
++  g_menu_page = 0;
+   /* A pad without an SDL mapping sends no controller events: its buttons are passed on as they change. */
+   uint32 raw_before[kSnesHostPadSeats];
+   for (int i = 0; i < kSnesHostPadSeats; ++i) raw_before[i] = g_gamepad[i].modifiers;
+@@ -3249,6 +3263,7 @@ static void RunGameMenuLoop(bool *running) {
+   ResetAudioTimeline();
+   SetAudioPaused(g_paused);
+   OverlayNoteClosed();
++  if (g_menu_load && *running) HandleCommand(kKeys_Load + g_menu_load - 1, true);
+   host_report_breadcrumb("game menu CLOSED - guest resuming");
+ }
+ 
+@@ -7621,6 +7636,8 @@ void snesrecomp_set_no_sprite_limits(int on) {
+ int snesrecomp_get_no_sprite_limits(void) { return g_config.no_sprite_limits ? 1 : 0; }
+ void snesrecomp_open_savestates(void) { g_savestate_menu_hotkey = 1; }
+ void snesrecomp_open_game_menu(void) { g_game_menu_hotkey = 1; }
++int  snesrecomp_menu_page(void) { const int page = g_menu_page; g_menu_page = 0; return page; }
++void snesrecomp_load_slot(int slot) { g_menu_load = slot + 1; }
+ void snesrecomp_reset_game(void) { HandleCommand(kKeys_Reset, true); }
+ void snesrecomp_window_size(int *w, int *h) { SDL_GetWindowSize(g_window, w, h); }
+ int snesrecomp_vsync_modes(void) { return 3; }
+diff --git a/runner/src/desktop/host_main.h b/runner/src/desktop/host_main.h
+--- a/runner/src/desktop/host_main.h
++++ b/runner/src/desktop/host_main.h
+@@ -410,6 +410,8 @@ typedef struct SnesDesktopHostGame {
+   const uint32_t *(*menu_panel)(int *w, int *h);
+   /* Nonzero or NULL: the lower button accepts in the panels; zero: the right one. */
+   int (*menu_lower_accepts)(void);
++  /* The menu has a page for the save states (snesrecomp_menu_page() == 1): what opens the framework's panel opens it. */
++  int menu_has_states;
+ } SnesDesktopHostGame;
+ 
+ /* The whole program. Returns the process exit code. */

@@ -1,0 +1,25 @@
+diff --git a/src/common/backends/imgui/launcher_imgui.cpp b/src/common/backends/imgui/launcher_imgui.cpp
+--- a/src/common/backends/imgui/launcher_imgui.cpp
++++ b/src/common/backends/imgui/launcher_imgui.cpp
+@@ -18613,8 +18613,6 @@ void draw_ui(LauncherModel* m, const LauncherTheme& th, int logical_w, int logic
+         // 1.55x + platform at 1.0x), from the fitted height.
+         float line_h  = ImGui::GetTextLineHeight();
+         float block_h = line_h * 1.55f + ImGui::GetStyle().ItemSpacing.y + line_h;
+-        if (recomp_launcher_get_game_version()[0])
+-            block_h += ImGui::GetStyle().ItemSpacing.y + line_h;
+         float fit_h = px(brand_h);
+         if (g_brand.h > 0) {
+             float s = (px(brand_w) / g_brand.w < px(brand_h) / g_brand.h)
+@@ -18634,11 +18632,7 @@ void draw_ui(LauncherModel* m, const LauncherTheme& th, int logical_w, int logic
+         if (g_wordmark.id && g_wordmark.w > 0) {
+             ImGui::Dummy(ImVec2(0, px(2)));
+             image_fit(g_wordmark, 240, 20);
+-        } else if (m->platform && m->platform[0]) {
+-            ImGui::PushStyleColor(ImGuiCol_Text, col(th.text_muted));
+-            ImGui::TextUnformatted(m->platform);
+-            ImGui::PopStyleColor();
+-        }
++        }   // the console is not named
+         ImGui::PushStyleColor(ImGuiCol_Text, col(th.text_muted));
+         rui_game_version_text();
+         ImGui::PopStyleColor();

@@ -1,0 +1,13 @@
+diff --git a/runner/src/desktop/host_main.c b/runner/src/desktop/host_main.c
+--- a/runner/src/desktop/host_main.c
++++ b/runner/src/desktop/host_main.c
+@@ -5694,6 +5694,9 @@ static int desktop_main(const SnesDesktopHostGame *game, int argc, char **argv)
+     g_win_flags ^= SNESRECOMP_SDL_WINDOW_FULLSCREEN_DESKTOP;
+   else if (g_config.fullscreen == 2)
+     g_win_flags ^= SDL_WINDOW_FULLSCREEN;
++#ifdef __ANDROID__
++  g_win_flags |= SDL_WINDOW_FULLSCREEN;      /* the whole screen, beside the camera too; an app has no window */
++#endif
+   /* Unattended native checks retain the normal video/audio/controller path. */
+   const char *hidden_window = HostGetenv("WINDOW_HIDDEN");
+   if (!capture_mode && hidden_window && atoi(hidden_window)) {

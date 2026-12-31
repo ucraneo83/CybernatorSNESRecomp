@@ -1,8 +1,11 @@
 #include "android_shell.h"
 
+#include <android/log.h>
 #include <jni.h>
+#include <pthread.h>
 #include <stdatomic.h>
 #include <stdio.h>
+#include <unistd.h>
 
 #include "desktop/android_host.h"
 #include "desktop/sdl_compat.h"
@@ -10,6 +13,13 @@
 #include "quintet_menu.h"
 
 static atomic_int s_running;
+
+void AndroidShell_Viewport(int frame_w, int frame_h, int drawable_w, int drawable_h, SnesDisplayViewport *viewport)
+{
+    (void)frame_w; (void)frame_h;
+    const int top = (int)(drawable_h * 0.05f);            /* upright: as PadLayout.java has it */
+    if (drawable_w < drawable_h * 1.15f && viewport->y > top) viewport->y = top;
+}
 
 /* 1: a file was chosen, 0: none, -1: no picker (the start window then offers its own browser). */
 static int PickFile(const char *title, const char *const *patterns, int num_patterns, char *out, size_t cap)
@@ -39,8 +49,32 @@ static int PickFile(const char *title, const char *const *patterns, int num_patt
     return result;
 }
 
+/* What the program says goes to Android's log ("adb logcat -s Cybernator"); otherwise nobody would ever read it. */
+static void *Log(void *arg)
+{
+    FILE *f = fdopen((int)(intptr_t)arg, "r");
+    char line[512];
+    while (f && fgets(line, sizeof line, f)) __android_log_write(ANDROID_LOG_INFO, "Cybernator", line);
+    return NULL;
+}
+
+static void LogToAndroid(void)
+{
+    int fd[2];
+    pthread_t t;
+    if (pipe(fd) != 0) return;
+    if (pthread_create(&t, NULL, Log, (void *)(intptr_t)fd[0]) != 0) { close(fd[0]); close(fd[1]); return; }
+    pthread_detach(t);
+    setvbuf(stdout, NULL, _IOLBF, 0);
+    setvbuf(stderr, NULL, _IOLBF, 0);
+    dup2(fd[1], STDOUT_FILENO);
+    dup2(fd[1], STDERR_FILENO);
+    close(fd[1]);
+}
+
 void AndroidShell_Install(void)
 {
+    LogToAndroid();
     atomic_store(&s_running, 0);
     snesrecomp_android_input(0);
     launcher_set_android_open_file_picker(PickFile);

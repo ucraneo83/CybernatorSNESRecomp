@@ -1,0 +1,15 @@
+diff --git a/src/common/backends/imgui/launcher_imgui.cpp b/src/common/backends/imgui/launcher_imgui.cpp
+--- a/src/common/backends/imgui/launcher_imgui.cpp
++++ b/src/common/backends/imgui/launcher_imgui.cpp
+@@ -17291,8 +17291,9 @@ void draw_footer(LauncherModel* m, const LauncherTheme& th, float footer_h) {
+     if (rui_nav_rehome_to_play())
+         ImGui::SetKeyboardFocusHere();
+     float play_x = origin.x + fullw - play_w;
+-    if (m->in_session) {
+-        /* Opened from a running game: closing the window resumes it, so
++    if (m->in_session || !m->netplay_supported) {
++        /* Before the game starts, too: a full screen has no close button.
++         * Opened from a running game: closing the window resumes it, so
+          * leaving the game needs a button of its own. Netplay cannot start
+          * from here -- the session it would replace is still alive. */
+         const float quit_w = px(170.0f);

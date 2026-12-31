@@ -1,0 +1,101 @@
+diff --git a/runner/src/desktop/host_main.c b/runner/src/desktop/host_main.c
+--- a/runner/src/desktop/host_main.c
++++ b/runner/src/desktop/host_main.c
+@@ -120,6 +120,7 @@ static void StandardReviewPresented(void);
+ #include "mod_runtime.h"
+ #include "mod_provider_compose.h"
+ #include "widescreen_mod.h"
++#include "sharp_scale.h"
+ #endif
+ 
+ #if defined(RECOMP_LAUNCHER)
+@@ -3566,6 +3567,7 @@ static void SdlRenderer_Destroy(void) {
+   if (g_blur_texture) SDL_DestroyTexture(g_blur_texture);
+   g_blur_texture = NULL;
+   g_blur_shown = false;
++  SharpScale_Reset();
+   SDL_DestroyTexture(g_texture);
+   SDL_DestroyRenderer(g_renderer);
+ }
+@@ -3654,7 +3656,9 @@ static bool SdlBlurPrepare(void) {
+ static void SdlDrawPicture(void) {
+   /* SDL3's SDL_RenderTexture takes SDL_FRect, not SDL_Rect. */
+   if (g_blur_shown) snesrecomp_sdl_render_texture(g_renderer, g_blur_texture, NULL, NULL);
+-  snesrecomp_sdl_render_texture(g_renderer, g_texture, &g_sdl_renderer_rect, &g_sdl_present_rect);
++  if (g_config.linear_filtering ||
++      !SharpScale_Draw(g_renderer, g_texture, &g_sdl_renderer_rect, &g_sdl_present_rect))
++    snesrecomp_sdl_render_texture(g_renderer, g_texture, &g_sdl_renderer_rect, &g_sdl_present_rect);
+ }
+ 
+ static void CaptureSdlFrame(uint32 frame) {
+diff --git b/runner/src/desktop/sharp_scale.h b/runner/src/desktop/sharp_scale.h
+new file mode 100644
+--- /dev/null
++++ b/runner/src/desktop/sharp_scale.h
+@@ -0,0 +1,66 @@
++/* Even pixels at any size of the screen (SDL3).
++ *
++ * The picture seldom fits the screen a whole number of times: on a 1280 x 800 screen in 4:3 a column is 4.17 dots wide.
++ * Taking the nearest dot makes some columns 4 dots wide and others 5, and every pattern shimmers while the picture
++ * scrolls. Here the picture is first enlarged by a whole number, hard-edged, and that is brought to the size of the
++ * screen smoothly: all pixels are equally large, and only the seam between two of them is blended. SDL's own
++ * SDL_SCALEMODE_PIXELART does nothing in its OpenGL ES 2 renderer, so it is not used.
++ *
++ * SharpScale_Draw returns false when the plain way is right (the size fits, the software renderer) or this one fails.
++ * SharpScale_Reset: before the renderer goes.
++ *
++ * The method and much of the text are from sharp_scale.h of Quintet Enhanced Recomp, which does it for SDL2.
++ * PolyForm Noncommercial 1.0.0. */
++#ifndef SHARP_SCALE_H
++#define SHARP_SCALE_H
++#include "sdl_compat.h"
++
++#if SNESRECOMP_SDL3
++static struct { SDL_Texture *big; int w, h, most; SDL_Renderer *of; bool off; } s_sharp;
++
++static inline void SharpScale_Reset(void) {
++  if (s_sharp.big) SDL_DestroyTexture(s_sharp.big);
++  SDL_zero(s_sharp);
++}
++
++static inline bool SharpScale_Draw(SDL_Renderer *r, SDL_Texture *picture, const SDL_Rect *from, const SDL_Rect *to) {
++  if (from->w <= 0 || from->h <= 0 || to->w <= 0 || to->h <= 0) return false;
++  if (to->w % from->w == 0 && to->h % from->h == 0) return false;
++  if (s_sharp.of != r) {
++    const char *name = SDL_GetRendererName(r);
++    SDL_zero(s_sharp);              /* a texture of an older renderer went with it */
++    s_sharp.of = r;
++    s_sharp.off = !name || !SDL_strcmp(name, SDL_SOFTWARE_RENDERER);
++    s_sharp.most = (int)SDL_GetNumberProperty(SDL_GetRendererProperties(r), SDL_PROP_RENDERER_MAX_TEXTURE_SIZE_NUMBER, 0);
++  }
++  if (s_sharp.off) return false;
++  int kx = (2 * to->w + from->w) / (2 * from->w), ky = (2 * to->h + from->h) / (2 * from->h);   /* the nearest */
++  if (kx < 1) kx = 1;
++  if (ky < 1) ky = 1;
++  while (kx > 1 && s_sharp.most && from->w * kx > s_sharp.most) kx--;
++  while (ky > 1 && s_sharp.most && from->h * ky > s_sharp.most) ky--;
++  const int w = from->w * kx, h = from->h * ky;
++  if (!s_sharp.big || s_sharp.w != w || s_sharp.h != h) {
++    if (s_sharp.big) SDL_DestroyTexture(s_sharp.big);
++    s_sharp.big = SDL_CreateTexture(r, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, w, h);
++    s_sharp.w = w;
++    s_sharp.h = h;
++    if (!s_sharp.big) { s_sharp.off = true; return false; }
++    SDL_SetTextureBlendMode(s_sharp.big, SDL_BLENDMODE_NONE);
++    SDL_SetTextureScaleMode(s_sharp.big, SDL_SCALEMODE_LINEAR);
++  }
++  SDL_Texture *screen = SDL_GetRenderTarget(r);
++  if (!SDL_SetRenderTarget(r, s_sharp.big)) { s_sharp.off = true; return false; }
++  snesrecomp_sdl_render_texture(r, picture, from, NULL);
++  SDL_SetRenderTarget(r, screen);
++  snesrecomp_sdl_render_texture(r, s_sharp.big, NULL, to);
++  return true;
++}
++#else
++static inline void SharpScale_Reset(void) {}
++static inline bool SharpScale_Draw(SDL_Renderer *r, SDL_Texture *picture, const SDL_Rect *from, const SDL_Rect *to) {
++  (void)r; (void)picture; (void)from; (void)to;
++  return false;
++}
++#endif
++#endif

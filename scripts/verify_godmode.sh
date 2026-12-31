@@ -32,7 +32,7 @@ play () {   # label, first frame, every, last frame
 for l in menu off on; do mkdir -p "$V/$l/data"; cp "$HOME/cyb-boot/test.ini" "$V/$l/data/config.ini"; done
 
 echo "== menu =="
-QM_OPEN=4600 QM_SCRIPT=".sDA.sBDDDA.sA.sB." play menu 4590 10 4700
+QM_OPEN=4600 QM_SCRIPT=".sDDA.sBDDDA.sA.sB." play menu 4590 10 4700
 grep "god mode" "$V/menu/log.txt" || echo "(no god mode line)"
 find "$V/menu" -name menu.ini -exec cat {} +
 ls "$V/menu"

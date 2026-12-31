@@ -4,6 +4,7 @@ Called by scripts/build_release.sh. Adapted from U.N. Squadron Recomp's
 tools/pack.py. Stops when a file holds bytes of the ROM or the name of this
 computer's user, or when the Steam Deck program needs a glibc above 2.35.
 """
+import datetime
 import os
 import re
 import shutil
@@ -18,12 +19,12 @@ HOME = os.path.expanduser("~")
 S, SDL, O = (os.path.abspath(a) for a in sys.argv[1:4])
 E = "CybernatorSNESRecomp"
 NAMES = {"Windows": "Cybernator-Windows", "SteamDeck": "Cybernator-SteamDeck"}
-BUILD, DATE = 1, "2026-12-29"  # Windows and Steam Deck; Android counts for itself (scripts/build_android.sh)
-
-
 def read(p):
     with open(p, "rb") as f:
         return f.read()
+
+
+BUILD, DATE = int(read(S + "/BUILD")), datetime.date.today().isoformat()    # one number for all three platforms
 
 
 def crc(p):
@@ -51,6 +52,8 @@ for plat, build, exe in (("Windows", "build-win", E + ".exe"), ("SteamDeck", "bu
     os.makedirs(d + "/licenses")
     for sub in ("assets", "mods"):
         shutil.copytree(f"{S}/{build}/{sub}", f"{d}/{sub}")
+    assert not os.path.exists(d + "/assets/img/brand_mark.tga"), "the console's logo is in the package"
+    assert open(d + "/assets/img/pad.tga", "rb").read() == open(S + "/launcher_assets/img/pad.tga", "rb").read(), "the pad picture is not ours"
     q = shutil.copy(f"{S}/{build}/{exe}", d)
     if plat == "SteamDeck":
         subprocess.run(["strip", q], check=True)
@@ -74,15 +77,22 @@ for plat, build, exe in (("Windows", "build-win", E + ".exe"), ("SteamDeck", "bu
 README = f"""CYBERNATOR - PC AND STEAM DECK PORT
 ===================================
 
-An early test version. Only the start of Stage 1 has been checked.
+An early test version. In this program only the first part of Stage 1 has been
+checked, by script.
 
 Builds (CRC32 of the program)
   Build {BUILD}, {DATE}: Windows {progs['Windows']}, Steam Deck {progs['SteamDeck']}
-    First version.
+    New: the ROM may be in a zip; a cartridge and a QUIT GAME button in the
+    start window; every start says how to open the settings menu; one push
+    moves one line in the menu; pixels of equal size on every screen; a wide
+    picture, as an option; loading a state from another scene. Corrected:
+    controllers and their dead zone, settings kept on a full disk, black
+    window with old graphics drivers on Windows.
+  Build 1, 2026-12-29: first version.
 
 WHAT YOU NEED
   Your own ROM: Cybernator (USA).sfc, 1 MB, CRC32 4DFA05B3.
-  Any other version is refused.
+  It may be inside a zip, under any name. Any other version is refused.
 
 STEAM DECK
   1. In Desktop Mode, unpack {NAMES['SteamDeck']}.tar.gz into your home folder.
@@ -100,11 +110,20 @@ CONTROLS
   Settings menu: Select + L3, hold Select + Start for a second, or Esc or
   Insert. The game pauses behind it.
   Buttons and keys can be changed there under CONTROLS, and save states are
-  there too. Controller: same places as on the Super Nintendo.
+  there too. Controller: same places as on the Super Nintendo. In menus the
+  lower button (A, Cross) accepts and the right one (B, Circle) goes back;
+  CONTROLS > MENU ACCEPTS swaps them.
 
 GOD MODE (FOR TESTING)
   Settings menu > GAME OPTIONS. Off by default. The mech takes no damage and
   cannot be destroyed. A failed mission still ends the stage.
+
+WIDESCREEN
+  Settings menu > WIDESCREEN. Off by default: the picture is then exactly the
+  original one. A wider view of the stage, not a stretched one. First version:
+  looked at in the first part of Stage 1 only. Where the program does not know
+  the scenery at the sides, the picture keeps its original shape. The status
+  display stays in the middle.
 
 REDUCED FLASHING
   Settings menu > ACCESSIBILITY, or the Mods page of the start window. Off by
@@ -115,38 +134,46 @@ HOW IT WORKS
   The program holds no code or data from the game. It reads your ROM and runs
   the game's code in an interpreter.
 
-CHECKED (by script, without a window or sound output)
-  The Steam Deck program on Ubuntu, not on a Steam Deck; the Windows program
-  on one Windows 11 PC. Both: from the start to the first fight of Stage 1; the
-  settings menu opens, changes God mode and keeps it; with God mode on, the
-  mech survives a fight that destroys it otherwise.
+CHECKED (by script, on Ubuntu unless it says otherwise)
+  From the start to the first part of Stage 1: original shape the same as in
+  build 1, dot for dot; the wide picture holds the original one unchanged;
+  four scenes saved and each loaded after every other; the ROM from a zip; the
+  start window; the settings menu, God mode, controllers (simulated ones) and
+  their buttons after a restart. The Windows program: the same first part, on
+  one Windows 11 PC.
 
 NOT CHECKED YET
-  The start window, a real controller, sound by ear, save states, rewind, and
-  everything after the start of Stage 1.
+  A real Steam Deck, a real controller, sound by ear, rewind, and everything
+  after the first part of Stage 1.
+
+AI DISCLOSURE
+  What this project adds was written with Claude, an AI model from Anthropic,
+  under the maintainer's supervision.
 
 CREDITS AND LICENCE
   Built on the work of others, under their own licences: snesrecomp (PolyForm
   Noncommercial 1.0.0, with parts under MIT), recomp-ui (MIT) and SDL3 (zlib
-  licence). The settings menu, the flicker detector and the library fix for the Steam Deck
-  come from the Quintet Enhanced Recomp project; the menu grew out of Soul
-  Blazer's by NineKain (PolyForm Noncommercial 1.0.0). Parts of the setup come
-  from U.N. Squadron Recomp. See the "licenses" folder.
-  What this project adds was built with Claude, from Anthropic, under the
-  maintainer's supervision, and is under PolyForm Noncommercial 1.0.0.
+  licence). The settings menu, the flicker detector and the library fix for the
+  Steam Deck come from the Quintet Enhanced Recomp project; the menu grew out of
+  Soul Blazer's by NineKain (PolyForm Noncommercial 1.0.0). Parts of the setup
+  come from U.N. Squadron Recomp. See the "licenses" folder.
+  What this project adds is under PolyForm Noncommercial 1.0.0.
   Cybernator belongs to its rights holders. No claim is made over the game.
 """
 TESTING = f"""# Cybernator, build {BUILD}: what to try
 
 1. The start window: does it find your ROM and start the game?
 2. The controller: move, jump, fire, change weapon. Is anything on the wrong button?
-3. Select + L3: does the settings menu open, and can you work it with the pad?
+3. Hold Select + Start (or Select + L3): does the settings menu open, and does one push of the
+   stick move one line?
 4. GAME OPTIONS > GOD MODE on, then play as far as you can. Please note the stage
    when anything still destroys the mech or stops you, and any wrong picture,
    sound or freeze.
 5. Does the sound have clicks, gaps or wrong notes?
 6. Save a state, play on, load it.
 7. On the Deck: sleep and wake during play.
+8. While the picture scrolls: do patterns shimmer, or do some columns look wider than others?
+9. WIDESCREEN > 16:9 or 16:10: look at the left and right edges. Anything missing, cut off or popping up?
 """
 
 

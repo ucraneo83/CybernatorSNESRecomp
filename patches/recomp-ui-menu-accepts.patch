@@ -1,0 +1,48 @@
+diff --git a/src/common/backends/imgui/launcher_imgui.cpp b/src/common/backends/imgui/launcher_imgui.cpp
+--- a/src/common/backends/imgui/launcher_imgui.cpp
++++ b/src/common/backends/imgui/launcher_imgui.cpp
+@@ -405,6 +405,10 @@ bool download_icon_button(const char* id, float side, bool enabled,
+ // g_th moved to external linkage above the anonymous namespace (see note).
+ 
+ LauncherTexture g_type_art[LNG_PORT_TYPE_MAX];
++}  // namespace
++static bool s_lower_accepts = true;
++extern "C" void recomp_launcher_set_lower_accepts(int lower) { s_lower_accepts = lower != 0; }
++namespace {
+ LauncherTexture g_boxart, g_pad, g_pad_analog, g_pad_digital, g_brand, g_memcard, g_fixed_controller;
+ LauncherTexture g_source_boxart;
+ std::string g_source_boxart_path;
+@@ -19755,6 +19759,7 @@ extern "C" LngAction launcher_backend_run(LauncherPlatform* p,
+          * and Enter still work while listening. */
+         {
+             ImGuiIO& nav_io = ImGui::GetIO();
++            nav_io.ConfigNavSwapGamepadButtons = !s_lower_accepts;
+             if (provider_job_pending() || m->capturing || m->hk_capturing || m->camera_capturing ||
+                 automap_in_progress() || !s_pad_nav_armed)
+                 nav_io.ConfigFlags &= ~ImGuiConfigFlags_NavEnableGamepad;
+diff --git a/src/common/backends/imgui/launcher_nav.h b/src/common/backends/imgui/launcher_nav.h
+--- a/src/common/backends/imgui/launcher_nav.h
++++ b/src/common/backends/imgui/launcher_nav.h
+@@ -29,7 +29,8 @@ static inline bool rui_nav_rehome_to_play(void) {
+     if (ImGui::IsPopupOpen(NULL, ImGuiPopupFlags_AnyPopupId |
+                                  ImGuiPopupFlags_AnyPopupLevel))
+         return false;
+-    return ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false) ||
++    /* the button that goes back */
++    return ImGui::IsKeyPressed(ImGui::GetIO().ConfigNavSwapGamepadButtons ? ImGuiKey_GamepadFaceDown : ImGuiKey_GamepadFaceRight, false) ||
+            ImGui::IsKeyPressed(ImGuiKey_GamepadStart, false) ||
+            ImGui::IsKeyPressed(ImGuiKey_Backspace, false);
+ }
+diff --git a/src/recomp_launcher.h b/src/recomp_launcher.h
+--- a/src/recomp_launcher.h
++++ b/src/recomp_launcher.h
+@@ -3490,6 +3490,9 @@ void recomp_launcher_skip_window(const RecompLauncherCSettings* settings,
+ /* Copied process-local metadata; set before opening the launcher, NULL clears.
+  * Existing hosts remain unchanged until they supply their game build version. */
+ void recomp_launcher_set_game_version(const char* version);
++
++/* Which controller button accepts in the launcher: the lower one (1, as it starts) or the right one (0). */
++void recomp_launcher_set_lower_accepts(int lower);
+ const char* recomp_launcher_get_game_version(void);
+ 
+ /* Additive, fixed-layout extension: existing provider/option structs are not

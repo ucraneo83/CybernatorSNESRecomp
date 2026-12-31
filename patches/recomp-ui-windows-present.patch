@@ -1,0 +1,60 @@
+diff --git a/src/common/launcher_platform_sdl3.c b/src/common/launcher_platform_sdl3.c
+--- a/src/common/launcher_platform_sdl3.c
++++ b/src/common/launcher_platform_sdl3.c
+@@ -325,8 +325,55 @@ void launcher_platform_refresh_metrics(LauncherPlatform* p) {
+         p->input_scale = (float)win_w / (float)p->logical_w;
+ }
+ 
++#ifdef _WIN32
++#define WIN32_LEAN_AND_MEAN
++#include <windows.h>
++#include <SDL3/SDL_opengl.h>
++#ifndef GL_BGRA
++#define GL_BGRA 0x80E1
++#endif
++/* With an old graphics driver what OpenGL shows stays black on the screen, although it was drawn (seen on a PC with Intel UHD
++ * graphics, 2026-12-30). So the finished picture is read back and given to the window by Windows itself. After present_gdi of
++ * ActRaiser 2 Enhanced, which does it for SDL2; PolyForm Noncommercial 1.0.0. */
++static bool present_gdi(LauncherPlatform* p) {
++    static unsigned char* px;
++    static size_t cap;
++    HWND hwnd = (HWND)SDL_GetPointerProperty(SDL_GetWindowProperties(p->window), SDL_PROP_WINDOW_WIN32_HWND_POINTER, NULL);
++    const int w = p->pixel_w, h = p->pixel_h;
++    const size_t need = (size_t)w * (size_t)h * 4;
++    if (w <= 0 || h <= 0 || !hwnd) return false;
++    if (need > cap) {
++        unsigned char* grown = (unsigned char*)realloc(px, need);
++        if (!grown) return false;
++        px = grown;
++        cap = need;
++    }
++    while (glGetError() != GL_NO_ERROR) { }     /* only what the next call says counts */
++    glPixelStorei(GL_PACK_ALIGNMENT, 4);
++    glReadPixels(0, 0, w, h, GL_BGRA, GL_UNSIGNED_BYTE, px);
++    if (glGetError() != GL_NO_ERROR) return false;
++    BITMAPINFO bi;
++    memset(&bi, 0, sizeof bi);
++    bi.bmiHeader.biSize = sizeof bi.bmiHeader;
++    bi.bmiHeader.biWidth = w;
++    bi.bmiHeader.biHeight = h;                  /* the lowest line first, as OpenGL has it */
++    bi.bmiHeader.biPlanes = 1;
++    bi.bmiHeader.biBitCount = 32;
++    bi.bmiHeader.biCompression = BI_RGB;
++    HDC dc = GetDC(hwnd);
++    const int lines = dc ? SetDIBitsToDevice(dc, 0, 0, (DWORD)w, (DWORD)h, 0, 0, 0, (UINT)h, px, &bi, DIB_RGB_COLORS) : 0;
++    if (dc) ReleaseDC(hwnd, dc);
++    if (lines > 0) SDL_Delay(12);               /* no waiting for the screen here */
++    return lines > 0;
++}
++#endif
++
+ void launcher_platform_present(LauncherPlatform* p) {
+-    if (p && p->window) SDL_GL_SwapWindow(p->window);
++    if (!p || !p->window) return;
++#ifdef _WIN32
++    if (present_gdi(p)) return;
++#endif
++    SDL_GL_SwapWindow(p->window);
+ }
+ 
+ void launcher_platform_close(LauncherPlatform* p) {

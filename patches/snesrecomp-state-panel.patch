@@ -1,0 +1,65 @@
+diff --git a/runner/src/desktop/host_main.c b/runner/src/desktop/host_main.c
+--- a/runner/src/desktop/host_main.c
++++ b/runner/src/desktop/host_main.c
+@@ -2305,6 +2305,23 @@ static uint32 OverlayNavInputs(void) {
+       ;
+ }
+ 
++/* The same for the save-state panel, whose footer names buttons: A loads, X saves, B goes back. On a controller those are
++ * the letters most of them bear, whatever they do in the game: A below, B on the right, X on the left. So the lower button
++ * says yes here as it does in the settings menu; as SNES buttons it was the one that closes the panel. Rewind is alike. */
++static uint32 OverlayPanelInputs(void) {
++  static const struct { int button; uint32 means; } kFace[] = {
++    { kGamepadBtn_A, SNES_PAD_A }, { kGamepadBtn_B, SNES_PAD_B }, { kGamepadBtn_X, SNES_PAD_X } };
++  const uint32 face = SNES_PAD_A | SNES_PAD_B | SNES_PAD_X | SNES_PAD_Y;
++  uint32 in = g_input_state | ((g_pad_buttons | g_gamepad[0].axis_buttons) & ~face);
++  for (int seat = 0; seat < (OnePlayer() ? 2 : 1); ++seat)
++    for (int i = 0; i < 3; ++i)
++      if (g_gamepad[seat].modifiers >> kFace[i].button & 1u) in |= kFace[i].means;
++#ifdef __ANDROID__
++  in |= snesrecomp_android_buttons();      /* the buttons on the screen bear the SNES letters */
++#endif
++  return in;
++}
++
+ /* Controller and joystick events, in ONE place, because the overlays' modal
+  * pumps must see them too. They did not: the save-state browser's loop
+  * handled quit and keyboard events only, so a pad's d-pad, B and shoulders
+@@ -2777,8 +2794,9 @@ static int StateMenuPollOpen(uint32_t human) {
+   int opened = snes_savestate_menu_poll_open(human);
+   if (g_savestate_menu_hotkey) {
+     g_savestate_menu_hotkey = 0;
++    /* With what is held now: the press that chose it in a menu must not close it again. */
+     if (!snes_savestate_menu_is_open())
+-      opened = snes_savestate_menu_poll_open(SNES_PAD_SELECT | SNES_PAD_R);
++      opened = snes_savestate_menu_open(OverlayPanelInputs());
+   }
+   return opened;
+ }
+@@ -3164,7 +3182,7 @@ static void RunSavestateMenuLoop(bool *running) {
+       g_state_menu_pad_hotkey = false;
+       snes_savestate_menu_close();
+     }
+-    snes_savestate_menu_poll_nav(OverlayNavInputs(), SDL_GetTicks());
++    snes_savestate_menu_poll_nav(OverlayPanelInputs(), SDL_GetTicks());
+     PresentFrozenWithOverlay();
+     SDL_Delay(8);
+     frames++;
+@@ -3253,7 +3271,7 @@ static void RunRewindLoop(bool *running) {
+   if (g_selftest_pad) ++g_selftest_rewind_opens;
+   /* A or B held when the strip opens (a dash, a jump) is not a press: it
+    * would commit or close the strip at once. */
+-  uint32 prev_pad = OverlayNavInputs();
++  uint32 prev_pad = OverlayPanelInputs();
+   uint32 held_dir = 0;
+   uint32 held_since = 0, last_repeat = 0;
+   unsigned frames = 0;
+@@ -3270,7 +3288,7 @@ static void RunRewindLoop(bool *running) {
+       /* Edge-triggered, with a hold-to-repeat: holding Left must not sprint
+        * through the whole ring in a single pass of this loop. */
+       const uint32 now = SDL_GetTicks();
+-      const uint32 pad = OverlayNavInputs();
++      const uint32 pad = OverlayPanelInputs();
+       const uint32 pressed = pad & ~prev_pad;
+       const uint32 dir = pad & (SNES_PAD_LEFT | SNES_PAD_RIGHT);
+       if (pressed & SNES_PAD_LEFT)  snes_rewind_step(-1);

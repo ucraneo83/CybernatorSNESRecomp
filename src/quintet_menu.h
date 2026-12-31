@@ -56,6 +56,7 @@ typedef struct QmGame {
   const QmItem *access_items; int n_access_items;   /* ACCESSIBILITY */
   int crt;                           /* has the CRT filter */
   const char *(*translate)(const char *english);   /* NULL result: keep the English text */
+  int (*save_slot)(int slot);        /* SAVE STATES: writes a slot with its picture, 1 if it worked */
 } QmGame;
 
 void Qm_Install(const QmGame *game);
@@ -68,6 +69,7 @@ double Qm_ShapeAspect(void);         /* its width / height, 0 for Auto */
 /* SnesDesktopHostGame.menu_* */
 void Qm_Open(void);
 int  Qm_IsOpen(void);
+int  Qm_LowerAccepts(void);          /* the lower button accepts, not the right one; for the other screens of ours */
 int  Qm_WaitsForKey(void);            /* the keyboard page waits for the new key */
 void Qm_Event(const SDL_Event *ev, int pad_button);
 const uint32_t *Qm_Panel(int *w, int *h);

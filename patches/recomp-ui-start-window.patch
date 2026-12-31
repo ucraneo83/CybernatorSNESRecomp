@@ -1,0 +1,77 @@
+diff --git a/src/common/backends/imgui/launcher_imgui.cpp b/src/common/backends/imgui/launcher_imgui.cpp
+--- a/src/common/backends/imgui/launcher_imgui.cpp
++++ b/src/common/backends/imgui/launcher_imgui.cpp
+@@ -407,6 +407,7 @@ bool download_icon_button(const char* id, float side, bool enabled,
+ LauncherTexture g_type_art[LNG_PORT_TYPE_MAX];
+ }  // namespace
+ static bool s_lower_accepts = true;
++static const char* s_cart_name;   // the name on the drawn cartridge
+ extern "C" void recomp_launcher_set_lower_accepts(int lower) { s_lower_accepts = lower != 0; }
+ namespace {
+ LauncherTexture g_boxart, g_pad, g_pad_analog, g_pad_digital, g_brand, g_memcard, g_fixed_controller;
+@@ -2491,6 +2492,21 @@ void hero_boxart_centered(const LauncherTexture& t, float box_h, float avail_w)
+         box(0.215f, 0.075f, 0.785f, 0.555f, grey(0.40f), 0.014f);
+         dl->AddRectFilled(ImVec2(at(0.215f, 0).x + line, at(0, 0.075f).y + line), ImVec2(at(0.785f, 0).x - line, at(0, 0.555f).y - line), imcol(th.accent_dim), W * 0.012f);
+         box(0.245f, 0.425f, 0.755f, 0.505f, imcol(th.accent), 0.006f);
++        // the game's name on it, as large as it fits
++        if (s_cart_name && s_cart_name[0]) {
++            char name[64];
++            int n = 0;
++            for (; s_cart_name[n] && n < 63; n++) name[n] = (char)toupper((unsigned char)s_cart_name[n]);
++            name[n] = 0;
++            ImFont* font = ImGui::GetFont();
++            const float base = ImGui::GetFontSize();
++            const ImVec2 sz = font->CalcTextSizeA(base, FLT_MAX, 0.0f, name);
++            if (sz.x > 0.0f) {
++                const float fit = std::min(W * 0.50f / sz.x, H * 0.26f / sz.y);
++                dl->AddText(font, base * fit, ImVec2(x0 + (W - sz.x * fit) * 0.5f, y0 + H * 0.25f - sz.y * fit * 0.5f),
++                            imcol(th.accent_text), name);
++            }
++        }
+         // recess below it, darker towards its upper edge
+         box(0.295f, 0.655f, 0.705f, 0.93f, grey(0.40f), 0.008f);
+         box(0.305f, 0.700f, 0.695f, 0.93f, grey(0.60f), 0.004f);
+@@ -19760,6 +19776,7 @@ extern "C" LngAction launcher_backend_run(LauncherPlatform* p,
+         {
+             ImGuiIO& nav_io = ImGui::GetIO();
+             nav_io.ConfigNavSwapGamepadButtons = !s_lower_accepts;
++            s_cart_name = m->game_name;
+             if (provider_job_pending() || m->capturing || m->hk_capturing || m->camera_capturing ||
+                 automap_in_progress() || !s_pad_nav_armed)
+                 nav_io.ConfigFlags &= ~ImGuiConfigFlags_NavEnableGamepad;
+diff --git a/src/common/launcher_platform_sdl3.c b/src/common/launcher_platform_sdl3.c
+--- a/src/common/launcher_platform_sdl3.c
++++ b/src/common/launcher_platform_sdl3.c
+@@ -49,27 +49,16 @@ static void fit_initial_window_to_display(int* width, int* height) {
+ 
+     // Leave room for desktop panels/title bars. Normal desktop sizes keep the
+     // default 1100x880 window; only cramped displays get a smaller launch size.
+-    const int margin = 64;
++    const int margin = 32;
+     int max_w = usable.w - margin;
+     int max_h = usable.h - margin;
+     if (max_w <= 0 || max_h <= 0) return;
+     if (*width <= max_w && *height <= max_h) return;
+ 
+-    float scale_w = (float)max_w / (float)*width;
+-    float scale_h = (float)max_h / (float)*height;
+-    float scale = scale_w < scale_h ? scale_w : scale_h;
+-    if (scale <= 0.0f || scale >= 1.0f) return;
+-
+-    const int min_w = 820;
+-    const int min_h = 600;
+-    int fitted_w = (int)((float)*width * scale);
+-    int fitted_h = (int)((float)*height * scale);
+-    if (fitted_w < min_w && max_w >= min_w) fitted_w = min_w;
+-    if (fitted_h < min_h && max_h >= min_h) fitted_h = min_h;
+-    if (fitted_w > max_w) fitted_w = max_w;
+-    if (fitted_h > max_h) fitted_h = max_h;
+-    if (fitted_w > 0) *width = fitted_w;
+-    if (fitted_h > 0) *height = fitted_h;
++    // The size fit_window_to_display() settles on, so that the window does not
++    // have to change right after it was made (1280x800, the Steam Deck).
++    if (*width > max_w) *width = max_w;
++    if (*height > max_h) *height = max_h;
+ }
+ 
+ // Usable (work-area) bounds of the display the window is actually on, honouring

@@ -1,0 +1,12 @@
+diff --git a/runner/src/desktop/host_main.c b/runner/src/desktop/host_main.c
+--- a/runner/src/desktop/host_main.c
++++ b/runner/src/desktop/host_main.c
+@@ -1034,6 +1034,8 @@ static int RendererChoice(void) {
+  * presenter, the render driver hint SDL reads at renderer creation. */
+ static void RendererApply(int choice) {
+   RendererEnumerate();
++  /* A game without the turning map has no use for the high-resolution one, which makes Auto take OpenGL. */
++  if (g_game && g_game->hd_mode7_supported && !g_game->hd_mode7_supported()) g_config.mode7.enabled = false;
+   if (choice < 0 || choice >= g_renderer_count) choice = 0;
+   const char *id = g_renderer_id[choice];
+   snprintf(g_config.renderer, sizeof(g_config.renderer), "%s", id);

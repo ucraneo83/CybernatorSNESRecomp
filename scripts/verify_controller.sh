@@ -3,7 +3,7 @@
 #
 # The config.ini says what a phone could hold: player 1 on the keyboard and tied to another controller.
 #   1  connects a controller during play, opens the menu both ways, puts SNES A on the right trigger
-#   2  a second start: the new button must still count
+#   2  a second start: the new button must still count; the save states, chosen in the menu, saved and loaded
 # Builds into build-padtest (never a release).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; cd "$ROOT"
@@ -27,5 +27,7 @@ for n in 1 2; do
   grep "pad test\|Found controller" "$V/$n/log.txt" || true
   grep -q "\[pad test\] PASSED" "$V/$n/log.txt" || bad=1
 done
+grep -q "Saving slot" "$V/2/log.txt" && echo "a state was saved from the menu" || { echo "FAIL: no state was saved from the menu"; bad=1; }
+grep -q "Loading slot" "$V/2/log.txt" && ! grep -q "Loading slot.*\(refused\|no state\)" "$V/2/log.txt" && echo "and loaded" || { echo "FAIL: the state was not loaded"; bad=1; }
 grep -n "^Controls\|^SourceP1\|^GuidP1\|^EnableGamepad1" "$V/data/config.ini" || true
 [ "$bad" = 0 ] && echo "PASS" || { echo "FAIL"; exit 1; }

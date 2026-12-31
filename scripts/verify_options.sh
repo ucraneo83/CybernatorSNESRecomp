@@ -11,8 +11,8 @@ play () {   # run, menu script
     --no-launcher --unpaced --data-dir "$V/data" --config "$V/data/config.ini" --rom "$HOME/roms/Cybernator (USA).sfc" \
     --input-script "$HOME/cyb-boot/in.txt" --exit-at-frame 4700 > "$V/$1/log.txt" 2>&1 || { tail -5 "$V/$1/log.txt"; exit 1; }
 }
-play 1 ".DA.sA.DR.s"      # ACCESSIBILITY: as it comes; on, strength to the right
-play 2 ".DA.s"            # a second start, only looking
+play 1 ".DDA.sA.DR.s"      # ACCESSIBILITY: as it comes; on, strength to the right
+play 2 ".DDA.s"            # a second start, only looking
 find "$V/data" -name state.toml -exec cat {} +
 cmp -s "$V/1/menu_00.ppm" "$V/1/menu_01.ppm" && { echo "FAIL: the menu changed nothing"; exit 1; }
 echo "look at $V/1/menu_00.ppm (before), $V/1/menu_01.ppm (chosen), $V/2/menu_00.ppm (after the restart)"

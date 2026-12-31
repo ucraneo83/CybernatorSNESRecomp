@@ -20,7 +20,7 @@ deck () { "$D/Cybernator-SteamDeck/$E" --no-launcher --unpaced --capture-size 25
 windows () { (cd "$WIN" && "./Cybernator-Windows/$E.exe" --no-launcher --unpaced --capture-size 256x224 \
   --data-dir "$(w "$WIN/data")" --config "$(w "$WIN/data/config.ini")" --rom "$(w "$WIN/game.sfc")" \
   --input-script "$(w "$WIN/in.txt")" "$@" > "$WIN/log.txt" 2>&1); }
-export QM_OPEN=4600 QM_SCRIPT=".sDA.sBDDDA.sA.sB."
+export QM_OPEN=4600 QM_SCRIPT=".sDDA.sBDDDA.sA.sB."
 SNESRECOMP_DUMP_DIR="$D/menu" deck "${MENU[@]}" --capture-out "$D/menu"
 WSLENV="SDL_VIDEO_DRIVER:SDL_AUDIO_DRIVER:QM_OPEN:QM_SCRIPT:SNESRECOMP_DUMP_DIR" SNESRECOMP_DUMP_DIR="$(w "$WIN/menu")" \
   windows "${MENU[@]}" --capture-out "$(w "$WIN/menu")"

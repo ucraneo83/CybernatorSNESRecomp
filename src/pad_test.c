@@ -28,7 +28,7 @@ static const Step kFirst[] = {
     { "Select + Start held opens the menu", X(BACK) | X(START), -1, 1, true, 70 },
     { "right button closes it", X(EAST), -1, 0 },
     { "Select + L3 opens the menu", X(BACK) | X(L3), -1, 1 },
-    { "down", X(DOWN), -1, 1 }, { "down", X(DOWN), -1, 1 }, { "down", X(DOWN), -1, 1 },
+    { "down", X(DOWN), -1, 1 }, { "down", X(DOWN), -1, 1 }, { "down", X(DOWN), -1, 1 }, { "down", X(DOWN), -1, 1 },
     { "into CONTROLS", X(SOUTH), -1, 1, true },
     { "down", X(DOWN), -1, 1 },
     { "into CONTROLLER", X(SOUTH), -1, 1, true },
@@ -47,6 +47,16 @@ static const Step kSecond[] = {
     { "right trigger is SNES A after a restart", X(R2), SNES_PAD_A, 0 },
     { "right button does nothing after a restart", X(EAST), 0, 0 },
     { "lower button is still SNES B", X(SOUTH), SNES_PAD_B, 0 },
+    { "Select + L3 opens the menu", X(BACK) | X(L3), -1, 1 },
+    { "down", X(DOWN), -1, 1 }, { "down", X(DOWN), -1, 1 }, { "down", X(DOWN), -1, 1 },
+    { "down", X(DOWN), -1, 1 }, { "down", X(DOWN), -1, 1 }, { "down", X(DOWN), -1, 1, true },
+    { "into SAVE STATES, still open while the button is held", X(SOUTH), -1, 1, true, 30 },
+    { "lower button saves, the page stays", X(SOUTH), -1, 1, true },
+    { "down to LOAD", X(DOWN), -1, 1 },
+    { "lower button loads, the menu is gone", X(SOUTH), -1, 0 },
+    { "Select + R opens the save states", X(BACK) | X(RB), -1, 1, true },
+    { "right button: back to the first page", X(EAST), -1, 1, true },
+    { "right button closes it", X(EAST), -1, 0 },
 };
 
 static SDL_Joystick *s_pad, *s_pad2;

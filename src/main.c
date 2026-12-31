@@ -32,7 +32,10 @@
 #include "game_host.h"
 #include "quintet_menu.h"
 #include "god_mode.h"
+#include "widescreen_view.h"
 #include "pad_extras.h"
+#include "recomp_launcher.h"
+#include "snes_osd.h"
 #ifdef CYB_PAD_TEST
 #include "pad_test.h"
 #endif
@@ -43,6 +46,9 @@
 #define SDL_MAIN_HANDLED 1
 #endif
 #include "desktop/sdl_compat.h"
+#if !SNESRECOMP_SDL3
+#error "Build with SDL3: the even pixels (patches/snesrecomp-sharp-scale.patch) and the controller code are written for it."
+#endif
 #ifdef __ANDROID__
 /* SDLActivity loads libmain.so and dlsyms its SDL_main. */
 #define main SDL_main
@@ -53,12 +59,32 @@
 #define SNES_GAME_VERSION "dev"
 #endif
 
+/* Nothing in the game tells how to open the settings, so every start says it once, for six seconds. Pictures taken by the
+ * tests do not show the host's messages. */
+static void MenuHint(void)
+{
+    static int frame;
+    if (frame > 90 || ++frame != 90) return;
+#ifdef __ANDROID__
+    snes_osd_push("Menu: hold Select + Start, or tap MENU", 6000);
+#else
+    snes_osd_push("Menu: hold Select + Start, or press Esc", 6000);
+#endif
+}
+
+/* The game does not use Mode 7. */
+static int NoMode7(void) { return 0; }
+
+/* The settings are read: the start window follows the choice of the button that accepts. */
+static void SettingsRead(void) { recomp_launcher_set_lower_accepts(Qm_LowerAccepts()); }
+
 extern const QmGame kMenuGame;
 static void MenuFrame(const SnesDesktopHostFrameStats *stats)
 {
     (void)stats;
     Qm_Frame();
     PadExtras_Frame();
+    MenuHint();
 #ifdef __ANDROID__
     AndroidShell_Frame();
 #endif
@@ -78,9 +104,17 @@ SnesDesktopHostGame g_game_host = {
     .build_version       = SNES_GAME_VERSION,
     .game_info           = &kGameInfo,
     .num_players         = 1,
-    /* Battery-backed SRAM shows the launcher's SAVES panel. Leave NULL for a
-     * title without one. The path is exe-relative. */
-    .sram_path           = "saves/save.srm",
+    /* No sram_path: the cartridge has no battery, so the start window shows no save. Save states are kept in saves/. */
+    .hd_mode7_supported  = NoMode7,
+    .after_config        = SettingsRead,
+    .menu_lower_accepts  = Qm_LowerAccepts,
+    .menu_has_states     = 1,
+    .native_widescreen   = 1,                  /* the field can be wider; 256 while the option is off */
+    .prepare_frame       = Widescreen_PrepareFrame,
+    .window_base_width   = Widescreen_WindowBaseWidth,
+#ifdef __ANDROID__
+    .compute_viewport    = AndroidShell_Viewport,
+#endif
     .on_reset            = ReducedFlashingForget,
     .attach_window       = PadExtras_BeforeControllers,
     /* The settings menu: Select + L3, Select + Start held, Escape or Insert. */

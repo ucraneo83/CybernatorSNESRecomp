@@ -3,7 +3,6 @@ package recomp.host;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
-import android.graphics.RectF;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
@@ -11,41 +10,31 @@ import android.view.View;
 import org.libsdl.app.SDLActivity;
 
 /*
- * On-screen SNES pad: cross on the left, A B X Y on the right, L and R in the top corners, SELECT and START below,
- * MENU in the middle at the top. In the game it hands over the pad's bits; the settings menu listens to keys, so
- * there it sends the arrows, Enter (A) and Escape (B).
+ * On-screen SNES pad, placed by PadLayout and drawn as in ActRaiser 2 Enhanced. In the game it hands over the pad's bits;
+ * the settings menu listens to keys, so there it sends the arrows, Enter (A) and Escape (B). A touch beside the buttons
+ * goes to the menu as a click: its lines can be tapped (from Quintet Enhanced Recomp).
  */
 final class TouchPad extends View {
-    /* the framework's bit order (snes_overlay_draw.h) */
-    private static final int B = 1, Y = 2, SELECT = 4, START = 8, UP = 16, DOWN = 32, LEFT = 64, RIGHT = 128,
-                             A = 256, X = 512, L = 1024, R = 2048, MENU = 4096;
+    private static final int B = PadLayout.B, START = PadLayout.START, UP = PadLayout.UP, DOWN = PadLayout.DOWN,
+                             LEFT = PadLayout.LEFT, RIGHT = PadLayout.RIGHT, A = PadLayout.A, MENU = PadLayout.MENU;
     private static final int[][] MENU_KEYS = {
         { UP, KeyEvent.KEYCODE_DPAD_UP }, { DOWN, KeyEvent.KEYCODE_DPAD_DOWN },
         { LEFT, KeyEvent.KEYCODE_DPAD_LEFT }, { RIGHT, KeyEvent.KEYCODE_DPAD_RIGHT },
         { A, KeyEvent.KEYCODE_ENTER }, { START, KeyEvent.KEYCODE_ENTER }, { B, KeyEvent.KEYCODE_ESCAPE },
     };
 
-    private static final class Button {
-        final int bit;
-        final String label;
-        final RectF box = new RectF();
-        Button(int bit, String label) { this.bit = bit; this.label = label; }
-    }
-
-    private final Button[] buttons = {
-        new Button(A, "A"), new Button(B, "B"), new Button(X, "X"), new Button(Y, "Y"),
-        new Button(L, "L"), new Button(R, "R"), new Button(SELECT, "SELECT"), new Button(START, "START"),
-        new Button(MENU, "MENU"),
-    };
-    private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private float crossX, crossY, crossR;
-    private int held;
-    private boolean menu;
+    private PadLayout layout = new PadLayout(1, 1);
+    private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG),
+                        text = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private int held, spent, oneWay;
+    private boolean menu, tapping;
 
     TouchPad(Context c) {
         super(c);
         text.setTextAlign(Paint.Align.CENTER);
         text.setColor(0xC0FFFFFF);
+        line.setStyle(Paint.Style.STROKE);
+        line.setColor(0x90FFFFFF);
     }
 
     void show(boolean on) {
@@ -59,80 +48,81 @@ final class TouchPad extends View {
         if (on == menu) return;
         release();          /* nothing stays held across the change */
         menu = on;
+        place(getWidth(), getHeight());
     }
 
-    void release() { set(0); }
+    /* Lets go of everything. A finger still down counts again only once it has left its button: MENU held a little longer
+     * would close the menu it has just opened. */
+    void release() {
+        spent |= held;
+        oneWay = 0;
+        set(0);
+    }
+
+    private void place(int w, int h) {
+        layout = new PadLayout(Math.max(w, 1), Math.max(h, 1), menu);
+        invalidate();
+    }
 
     @Override
     protected void onSizeChanged(int w, int h, int ow, int oh) {
-        float u = Math.min(w, h) / 10f;
-        crossR = 1.9f * u;
-        crossX = 2.4f * u;
-        crossY = h - 3.0f * u;
-        float fx = w - 2.4f * u, fy = h - 3.0f * u, d = 1.25f * u, r = 0.8f * u;
-        round(0, fx + d, fy, r);
-        round(1, fx, fy + d, r);
-        round(2, fx, fy - d, r);
-        round(3, fx - d, fy, r);
-        buttons[4].box.set(0.4f * u, 0.4f * u, 2.8f * u, 1.5f * u);
-        buttons[5].box.set(w - 2.8f * u, 0.4f * u, w - 0.4f * u, 1.5f * u);
-        buttons[6].box.set(w / 2f - 2.2f * u, h - 0.9f * u, w / 2f - 0.2f * u, h - 0.2f * u);
-        buttons[7].box.set(w / 2f + 0.2f * u, h - 0.9f * u, w / 2f + 2.2f * u, h - 0.2f * u);
-        buttons[8].box.set(w / 2f - 0.9f * u, 0.15f * u, w / 2f + 0.9f * u, 0.8f * u);
-        text.setTextSize(0.45f * u);
+        release();          /* turned while a button was held */
+        place(w, h);
     }
-
-    private void round(int i, float x, float y, float r) { buttons[i].box.set(x - r, y - r, x + r, y + r); }
 
     @Override
     protected void onDraw(Canvas c) {
-        float t = crossR / 3f;
-        arm(c, UP, crossX - t, crossY - crossR, crossX + t, crossY - t);
-        arm(c, DOWN, crossX - t, crossY + t, crossX + t, crossY + crossR);
-        arm(c, LEFT, crossX - crossR, crossY - t, crossX - t, crossY + t);
-        arm(c, RIGHT, crossX + t, crossY - t, crossX + crossR, crossY + t);
-        for (Button b : buttons) {
-            fill.setColor((held & b.bit) != 0 ? 0x90FFFFFF : 0x40FFFFFF);
-            float r = Math.min(b.box.width(), b.box.height()) / 2f;
-            c.drawRoundRect(b.box, r, r, fill);
-            c.drawText(b.label, b.box.centerX(), b.box.centerY() - (text.ascent() + text.descent()) / 2f, text);
+        PadLayout p = layout;
+        line.setStrokeWidth(p.unit * 0.004f);
+        disc(c, p.padX, p.padY, p.padR, false);
+        int[] way = { RIGHT, DOWN, LEFT, UP };
+        for (int i = 0; i < 4; i++)
+            disc(c, p.padX + p.padR * 0.62f * (float) Math.cos(i * Math.PI / 2),
+                 p.padY + p.padR * 0.62f * (float) Math.sin(i * Math.PI / 2), p.padR * 0.30f, (held & way[i]) != 0);
+        for (int i = 0; i < PadLayout.BITS.length; i++) {
+            if (p.r[i] == 0) continue;
+            String name = PadLayout.NAMES[i];
+            disc(c, p.x[i], p.y[i], p.r[i], (held & PadLayout.BITS[i]) != 0);
+            text.setTextSize(p.r[i] * (name.length() > 1 ? 0.46f : 0.75f));
+            c.drawText(name, p.x[i], p.y[i] - (text.ascent() + text.descent()) / 2f, text);
         }
     }
 
-    private void arm(Canvas c, int bit, float x0, float y0, float x1, float y1) {
-        fill.setColor((held & bit) != 0 ? 0x90FFFFFF : 0x40FFFFFF);
-        c.drawRect(x0, y0, x1, y1, fill);
+    private void disc(Canvas c, float x, float y, float r, boolean on) {
+        fill.setColor(on ? 0x70FFFFFF : 0x28FFFFFF);
+        c.drawCircle(x, y, r, fill);
+        c.drawCircle(x, y, r, line);
     }
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
-        int action = e.getActionMasked(), up = -1, now = 0;
+        int action = e.getActionMasked(), now = 0;
+        if (action == MotionEvent.ACTION_DOWN) {
+            spent = oneWay = 0;
+            tapping = menu && layout.at(e.getX(), e.getY()) == 0
+                      && Math.hypot(e.getX() - layout.padX, e.getY() - layout.padY) > layout.padR;
+            if (tapping) SDLActivity.onNativeMouse(MotionEvent.BUTTON_PRIMARY, MotionEvent.ACTION_DOWN, e.getX(), e.getY(), false);
+        }
         if (action == MotionEvent.ACTION_CANCEL || action == MotionEvent.ACTION_UP) {
+            if (tapping) SDLActivity.onNativeMouse(0, MotionEvent.ACTION_UP, e.getX(), e.getY(), false);
+            tapping = false;
             release();
+            spent = 0;
             return true;
         }
-        if (action == MotionEvent.ACTION_POINTER_UP) up = e.getActionIndex();
+        if (tapping) return true;
         for (int i = 0; i < e.getPointerCount(); i++)
-            if (i != up) now |= at(e.getX(i), e.getY(i));
-        set(now);
+            if (action != MotionEvent.ACTION_POINTER_UP || i != e.getActionIndex()) now |= layout.at(e.getX(i), e.getY(i));
+        int cross = now & (UP | DOWN | LEFT | RIGHT);
+        if (cross == 0) {
+            oneWay = 0;
+        } else if (menu) {      /* a finger is never quite still: one direction until it leaves the cross */
+            if (oneWay == 0 && (cross & (cross - 1)) == 0) oneWay = cross;
+            now = now & ~(UP | DOWN | LEFT | RIGHT) | oneWay;
+        }
+        spent &= now;
+        set(now & ~spent);
         return true;
-    }
-
-    private int at(float x, float y) {
-        float dx = x - crossX, dy = y - crossY, dist = (float) Math.hypot(dx, dy);
-        if (dist < 1.35f * crossR) {
-            if (dist < 0.2f * crossR) return 0;
-            int bits = 0;       /* eight directions of 45 degrees each */
-            if (Math.abs(dx) > 0.383f * dist) bits |= dx < 0 ? LEFT : RIGHT;
-            if (Math.abs(dy) > 0.383f * dist) bits |= dy < 0 ? UP : DOWN;
-            return bits;
-        }
-        for (Button b : buttons) {
-            float m = 0.15f * b.box.height();
-            if (x >= b.box.left - m && x <= b.box.right + m && y >= b.box.top - m && y <= b.box.bottom + m)
-                return b.bit;
-        }
-        return 0;
     }
 
     private void set(int now) {

@@ -1,0 +1,96 @@
+diff --git a/runner/src/desktop/host_main.c b/runner/src/desktop/host_main.c
+--- a/runner/src/desktop/host_main.c
++++ b/runner/src/desktop/host_main.c
+@@ -2305,20 +2305,25 @@ static uint32 OverlayNavInputs(void) {
+       ;
+ }
+ 
+-/* The same for the save-state panel, whose footer names buttons: A loads, X saves, B goes back. On a controller those are
+- * the letters most of them bear, whatever they do in the game: A below, B on the right, X on the left. So the lower button
+- * says yes here as it does in the settings menu; as SNES buttons it was the one that closes the panel. Rewind is alike. */
++/* The same for the save-state panel and rewind. In our own screens the lower button accepts and the right one goes back,
++ * or the other way round if the player chose that (menu_lower_accepts), whatever the buttons do in the game. The panel is told
++ * which letters stand on the buttons: a controller's, or the console's on the buttons on the screen. */
+ static uint32 OverlayPanelInputs(void) {
+-  static const struct { int button; uint32 means; } kFace[] = {
+-    { kGamepadBtn_A, SNES_PAD_A }, { kGamepadBtn_B, SNES_PAD_B }, { kGamepadBtn_X, SNES_PAD_X } };
+-  const uint32 face = SNES_PAD_A | SNES_PAD_B | SNES_PAD_X | SNES_PAD_Y;
+-  uint32 in = g_input_state | ((g_pad_buttons | g_gamepad[0].axis_buttons) & ~face);
++  const bool lower = !g_game->menu_lower_accepts || g_game->menu_lower_accepts();
++  const struct { int button; uint32 means; } face[] = {
++    { kGamepadBtn_A, lower ? SNES_PAD_A : SNES_PAD_B }, { kGamepadBtn_B, lower ? SNES_PAD_B : SNES_PAD_A },
++    { kGamepadBtn_X, SNES_PAD_X } };
++  const uint32 all = SNES_PAD_A | SNES_PAD_B | SNES_PAD_X | SNES_PAD_Y;
++  uint32 in = g_input_state | ((g_pad_buttons | g_gamepad[0].axis_buttons) & ~all);
++  bool pad = true;
+   for (int seat = 0; seat < (OnePlayer() ? 2 : 1); ++seat)
+     for (int i = 0; i < 3; ++i)
+-      if (g_gamepad[seat].modifiers >> kFace[i].button & 1u) in |= kFace[i].means;
++      if (g_gamepad[seat].modifiers >> face[i].button & 1u) in |= face[i].means;
+ #ifdef __ANDROID__
+-  in |= snesrecomp_android_buttons();      /* the buttons on the screen bear the SNES letters */
++  in |= snesrecomp_android_buttons();
++  pad = g_gamepad[0].joystick_id != -1 || g_gamepad[1].joystick_id != -1;
+ #endif
++  snes_savestate_menu_set_letters(!pad || lower ? 'A' : 'B', 'X', !pad || lower ? 'B' : 'A');
+   return in;
+ }
+ 
+diff --git a/runner/src/desktop/host_main.h b/runner/src/desktop/host_main.h
+--- a/runner/src/desktop/host_main.h
++++ b/runner/src/desktop/host_main.h
+@@ -408,6 +408,8 @@ typedef struct SnesDesktopHostGame {
+   /* Every SDL event while open. `pad_button` is the kGamepadBtn_* of a button press, else -1. */
+   void (*menu_event)(const union SDL_Event *ev, int pad_button);
+   const uint32_t *(*menu_panel)(int *w, int *h);
++  /* Nonzero or NULL: the lower button accepts in the panels; zero: the right one. */
++  int (*menu_lower_accepts)(void);
+ } SnesDesktopHostGame;
+ 
+ /* The whole program. Returns the process exit code. */
+diff --git a/runner/src/snes_savestate_menu.c b/runner/src/snes_savestate_menu.c
+--- a/runner/src/snes_savestate_menu.c
++++ b/runner/src/snes_savestate_menu.c
+@@ -156,6 +156,14 @@ static void draw_text(uint32_t *dst, int x, int y, const char *s,
+ /* A SNES face button: filled disc with its letter punched out of the middle.
+  * The colours are the Super Famicom's, which is the closest thing the SNES
+  * has to psxrecomp's shape-coded PlayStation glyphs. */
++static char s_letter[3] = { 'A', 'X', 'B' };
++void snes_savestate_menu_set_letters(char load, char save, char back)
++{
++    if (s_letter[0] == load && s_letter[1] == save && s_letter[2] == back) return;
++    s_letter[0] = load; s_letter[1] = save; s_letter[2] = back;
++    s_dirty = 1;
++}
++
+ static void draw_snes_button(uint32_t *dst, int x, int y, char label,
+                              uint32_t col)
+ {
+@@ -375,11 +383,11 @@ static void rasterize_panel(void)
+     }
+ 
+     fill_rect(s_panel, 0, 388, SSM_W, SSM_H - 388, 0xFF171B25u);
+-    draw_snes_button(s_panel, 20, 398, 'A', 0xFF6BE06Bu);
++    draw_snes_button(s_panel, 20, 398, s_letter[0], 0xFF6BE06Bu);
+     draw_text(s_panel, 44, 402, "LOAD", 0xFFE2E5EBu, 1);
+-    draw_snes_button(s_panel, 116, 398, 'X', 0xFF5FA8FFu);
++    draw_snes_button(s_panel, 116, 398, s_letter[1], 0xFF5FA8FFu);
+     draw_text(s_panel, 140, 402, "SAVE", 0xFFE2E5EBu, 1);
+-    draw_snes_button(s_panel, 212, 398, 'B', 0xFFFF6B6Bu);
++    draw_snes_button(s_panel, 212, 398, s_letter[2], 0xFFFF6B6Bu);
+     draw_text(s_panel, 236, 402, "BACK", 0xFFE2E5EBu, 1);
+     draw_text(s_panel, 316, 402, "UP DOWN SLOT", 0xFF7F8796u, 1);
+     if (s_mirror)
+diff --git a/runner/src/snes_savestate_menu.h b/runner/src/snes_savestate_menu.h
+--- a/runner/src/snes_savestate_menu.h
++++ b/runner/src/snes_savestate_menu.h
+@@ -78,6 +78,9 @@ void snes_savestate_menu_handle_nav_key(int key, int repeat);
+ 
+ void snes_savestate_menu_close(void);
+ 
++/* The letters on the buttons that load, save and go back, for the footer. */
++void snes_savestate_menu_set_letters(char load, char save, char back);
++
+ /* Hand over the frame the player is looking at, in the PPU's native XRGB
+  * layout, so a save taken from this point carries a thumbnail of it. Cheap
+  * (one downsample to 128x112); ignored while the menu is open, so the

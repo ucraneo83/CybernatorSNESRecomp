@@ -34,6 +34,10 @@ endif()
 # Must precede the include: runner.cmake reads it to add the loader sources.
 set(SNESRECOMP_ENABLE_MODS ON CACHE BOOL
     "Mod package loader + trusted plugins (required for every title)" FORCE)
+# The ROM may be in a zip under any name: rom_zip.h finds it there by its checksum.
+file(STRINGS "${CMAKE_SOURCE_DIR}/rom_identity.txt" CYB_ROM_CRC32 REGEX "^expected_crc32")
+string(REGEX REPLACE "^expected_crc32[ \t]*=[ \t]*([0-9a-fA-F]+).*$" "\\1" CYB_ROM_CRC32 "${CYB_ROM_CRC32}")
+add_compile_definitions(ROM_ZIP_CRC32=0x${CYB_ROM_CRC32}u)
 include(${SNESRECOMP_ROOT}/runner/runner.cmake)
 
 set(CYB_SOURCES
@@ -45,6 +49,7 @@ set(CYB_SOURCES
     src/reduced_flashing.c
     src/quintet_menu.c
     src/god_mode.c
+    src/widescreen_view.c
     src/pad_extras.c
 )
 # QM_OPEN and QM_SCRIPT in the environment work the menu; scripts/try_options.sh uses them on the packages.
@@ -139,11 +144,14 @@ if(NOT EXISTS "${RECOMP_UI_ROOT}/recomp_ui.cmake")
         "Run: bash scripts/framework.sh")
 endif()
 include(${RECOMP_UI_ROOT}/recomp_ui.cmake)
-# BOXART stages launcher_assets/img/boxart.tga beside the exe; the launcher
-# shows assets/img/boxart.tga by default. EXISTS-guarded in recomp_ui.cmake,
-# so this configures cleanly before any art is fetched.
+# No BOXART: the start window draws a cartridge, with the label in the colour of the theme (patches/recomp-ui-cartridge.patch).
 recomp_target_launcher_ui(CybernatorSNESRecomp CONSOLE snes
-    BOXART "${CMAKE_SOURCE_DIR}/launcher_assets/img/boxart.tga")
+    BRAND "${CMAKE_SOURCE_DIR}/launcher_assets/img/brand_game.tga"
+    THEME "${CMAKE_SOURCE_DIR}/launcher_assets/theme_game.ini")
+# The controller drawing without the console's lettering, and no console logo beside the program.
+add_custom_command(TARGET CybernatorSNESRecomp POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_SOURCE_DIR}/launcher_assets/img/pad.tga" "$<TARGET_FILE_DIR:CybernatorSNESRecomp>/assets/img/pad.tga"
+    COMMAND ${CMAKE_COMMAND} -E rm -f "$<TARGET_FILE_DIR:CybernatorSNESRecomp>/assets/img/brand_mark.tga")
 
 # Generate & rebuild from inside the launcher: pick ROM -> recompile locally
 # -> cmake --build -> relaunch. The implementation is the framework's; this

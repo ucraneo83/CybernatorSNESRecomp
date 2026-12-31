@@ -16,12 +16,20 @@ the engine needs no further patch.
 | Remapping (12 buttons, controller and keyboard, L2/R2 too), saved in `config.ini` | `src/quintet_menu.c`, CONTROLS |
 | Test with a virtual controller | `scripts/verify_controller.sh` |
 | On-screen pad, hidden while a controller is connected; MENU opens the settings menu | `android/.../TouchPad.java` |
+| Places of its buttons, the one layout of all these ports, from ActRaiser 2 Enhanced: beside the picture; upright, below it; tested for 1869 screen sizes | `android/.../PadLayout.java`, `scripts/check_pad_layout.sh` |
 | Native half: picker, pad, "is the game running / the menu open" | `src/android_shell.c` |
 | No "Generate & rebuild" on Android | `src/android_no_codegen.c` |
 | Build, sign, check for ROM pieces and the user name | `scripts/build_android.sh`, `tools/check_apk.py` |
 
 SDL's own Java files are copied from the SDL source at build time and are not in this repository. The APK holds no ROM
 and asks for no internet permission. The player's ROM is copied into the app's private folder.
+
+## Checked in the emulator
+
+`scripts/test_android.sh` starts the x86_64 app in an Android 14 emulator, plays, opens every menu page by touch, turns the
+screen and comes back from the home screen, with pictures (30 Dec 2026: all as wanted). The emulator has no graphics chip and
+draws about five pictures a second, so it says nothing about the speed on a phone. One picture takes 8 to 10 ms of computing on
+the PC used (Core i5-10300H); 16.6 ms is the limit for full speed.
 
 ## Still to do
 

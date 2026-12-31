@@ -15,12 +15,12 @@ What this project adds was written with Claude, an AI model from Anthropic, unde
 
 ## Status
 
-**In development, estimated at about 35 % (30 Dec 2026). No public release yet.** Checked by script, without a window:
+**In development, estimated at about 40 % (30 Dec 2026). No public release yet.** Checked by script, without a window:
 
 - **Runs** on Linux up to Stage 1 with picture, sound and input (4800 frames). Later stages have not been played in this
   program yet.
-- **The game itself**, played by script on the Snes9x emulator with God mode's rules: Stages 1 and 2 to the end and the
-  first part of Stage 3, looking at the pictures. This prepares the same run in this program.
+- **The game itself**, played by script on the Snes9x emulator with God mode's rules: Stages 1 to 3 to the end and
+  part of Stage 4, looking at the pictures. This prepares the same run in this program.
 - **Interpreter only:** the test builds hold no code made from the ROM; snesrecomp's interpreter runs your own copy.
 - **Settings menu** (Select + L3, Select + Start held for a second, Escape or Insert) and **controllers**, tested with
   virtual ones: seats, all twelve buttons, remapping, kept after a restart. Not yet tried by hand.
@@ -30,11 +30,13 @@ What this project adds was written with Claude, an AI model from Anthropic, unde
 - **God mode** (settings menu, GAME OPTIONS; off by default), for quick test runs: no damage and no destruction. A failed
   mission still ends the stage. In this program checked in Stage 1 only. With every option off the picture is the same as
   before these were added (421 frames compared).
-- **Widescreen:** planned and measured, not built ([docs/WIDESCREEN.md](docs/WIDESCREEN.md)).
-- **Steam Deck and Windows:** test build 1 was checked by script up to Stage 1, on Ubuntu and on one Windows 11 PC. Not run
-  on a Steam Deck.
-- **Android:** test build 2 (64-bit ARM, Android 7 or later; touch buttons, controllers, ROM as it is or in a zip) has not
-  been run on Android yet ([docs/ANDROID.md](docs/ANDROID.md)).
+- **Widescreen** (settings menu; off by default): a wider view of the stage, not stretched. First version, looked at in the
+  first part of Stage 1 ([docs/WIDESCREEN.md](docs/WIDESCREEN.md)).
+- **Steam Deck and Windows:** test build 3 was checked by script up to Stage 1, on Ubuntu and on one Windows 11 PC, where it
+  also opens in real windows at 60 pictures a second. Not run on a Steam Deck.
+- **Android:** test build 3 (64-bit ARM, Android 7 or later; touch buttons, controllers, ROM as it is or in a zip) starts and
+  opens every menu page in an Android 14 emulator. Not run on a real device; its speed there is not known
+  ([docs/ANDROID.md](docs/ANDROID.md)).
 
 ## ROM identity
 
@@ -83,6 +85,8 @@ picker with a verification badge, plus display / audio / input settings. Your
 choice is cached in `rom.cfg` beside the executable, so the next launch opens
 on it and "Skip launcher on boot" makes it immediate.
 
+The ROM may be inside a zip, under any name and among other files; it is found by its checksum.
+
 Either way the ROM is checked against the digests above before anything boots
 — a dump that could not have produced this build is refused at the door rather
 than mis-executing ten frames in.
@@ -96,6 +100,7 @@ than mis-executing ten frames in.
 | `android/` | The Android app around the game |
 | `recomp/` | Analysis input for the recompiler |
 | `rom_identity.txt` | ROM digests, read by the build and `tools/regen.sh` |
+| `launcher_assets/` | The start window's colours and sign |
 | `mods/` | The reduced-flashing option for the start window |
 | `scripts/`, `tests/`, `tools/` | Building, packing and test scripts |
 | `docs/` | Android, widescreen plan, checklist |
@@ -116,11 +121,16 @@ is not distributed here.
   window with its flash filter, and this project's template. snesrecomp is under PolyForm Noncommercial 1.0.0, with parts
   under MIT; recomp-ui is under MIT.
 - The settings menu (`src/quintet_menu.*`), its hooks in `patches/snesrecomp-host.patch`, the flicker detector
-  (`src/flash_flicker.h`), the safe writing of settings (`patches/*-safe-files.patch`), `patches/glibc_compat.h` and the way the
-  Android app finds the ROM in zip files come from the Quintet Enhanced Recomp project. The menu grew out of Soul Blazer's
+  (`src/flash_flicker.h`), the safe writing of settings (`patches/*-safe-files.patch`), the method of even pixels
+  (`patches/snesrecomp-sharp-scale.patch`), `patches/glibc_compat.h` and
+  reading the ROM from a zip (`patches/*-rom-zip.patch` and the Android app) and the start window's cartridge
+  (`patches/recomp-ui-cartridge.patch`) come from the Quintet Enhanced Recomp project. The menu grew out of Soul Blazer's
   `sb_menu.c` by NineKain. PolyForm Noncommercial 1.0.0.
 - The host patch and the reduced-flashing glue are taken from
   [U.N. Squadron ReComp](https://github.com/ucraneo83/UNSquadronSNESRecomp).
+- The way the start window reaches the screen on Windows (`patches/recomp-ui-windows-present.patch`) and the test of the Android
+  buttons and the emulator test come from ActRaiser 2 Enhanced, PolyForm Noncommercial 1.0.0; the save-state fix in `src/game_rtl.c` from the
+  Demon's Crest port.
 - [SDL3](https://libsdl.org) by its authors (zlib licence).
 - The stage explorer (`tests/explore.py`) follows the Go-Explore method (Ecoffet et al.).
 - What this project adds to them was built with Claude, from Anthropic, under the maintainer's supervision.
