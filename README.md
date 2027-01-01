@@ -17,8 +17,7 @@ What this project adds was written with Claude, an AI model from Anthropic, unde
 
 **In development, estimated at about 40 % (30 Dec 2026). No public release yet.** Checked by script, without a window:
 
-- **Runs** on Linux up to Stage 1 with picture, sound and input (4800 frames). Later stages have not been played in this
-  program yet.
+- **Runs** on Linux up to Stage 1 with picture, sound and input (4800 frames).
 - **The game itself**, played by script on the Snes9x emulator with God mode's rules: Stages 1 to 3 to the end and
   part of Stage 4, looking at the pictures. This prepares the same run in this program.
 - **Interpreter only:** the test builds hold no code made from the ROM; snesrecomp's interpreter runs your own copy.
