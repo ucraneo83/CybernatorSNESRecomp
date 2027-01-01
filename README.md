@@ -134,3 +134,5 @@ is not distributed here.
 - The stage explorer (`tests/explore.py`) follows the Go-Explore method (Ecoffet et al.).
 - What this project adds to them was built with Claude, from Anthropic, under the maintainer's supervision.
 - Cybernator belongs to its rights holders. No claim is made over the game, and its data is not distributed here.
+
+Code by others that is quoted or followed here, with its notices: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
